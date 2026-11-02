@@ -72,7 +72,12 @@ def fetch_raw_offers_df(limit: Optional[int] = None) -> pd.DataFrame:
             logger.info("Pobrano %d rekordów z tabeli 'raw_offers'.", len(df))
             return df
     else:
-        fallback_path = os.path.join("data", "raw", "offers_latest.json")
+        from pathlib import Path as _Path
+        proj_root = _Path(__file__).resolve().parents[2]
+        fallback_path = proj_root / "data" / "raw" / "offers_latest.json"
+        if not fallback_path.exists():
+            fallback_path = _Path("data") / "raw" / "offers_latest.json"
+        fallback_path = str(fallback_path)
         logger.info("PostgreSQL niedostępny. Wczytywanie z pliku lokalnego: %s...", fallback_path)
         if os.path.exists(fallback_path):
             with open(fallback_path, "r", encoding="utf-8") as f:

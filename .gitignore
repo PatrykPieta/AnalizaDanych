@@ -21,6 +21,7 @@ data/raw/*
 !data/raw/offers_latest.json
 data/processed/*
 !data/processed/.gitkeep
+!data/processed/cleaned_offers.csv
 *.sqlite
 *.sqlite3
 *.db
