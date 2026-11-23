@@ -83,12 +83,22 @@ def test_matched_skills_detection(predictor):
 # Testy REST API (FastAPI)
 # ============================================================================
 
-def test_api_root(client):
+def test_api_root_serves_html_ui(client):
+    """Sprawdza, czy strona główna serwuje interfejs graficzny kalkulatora."""
     response = client.get("/")
+    assert response.status_code == 200
+    assert "IT Salary Predictor" in response.text
+    assert "text/html" in response.headers.get("content-type", "")
+
+
+def test_api_status_json(client):
+    """Sprawdza endpoint statusu JSON."""
+    response = client.get("/api/status")
     assert response.status_code == 200
     data = response.json()
     assert data["project"] == "IT-Salary-Predictor API"
     assert data["status"] == "online"
+
 
 
 def test_api_health(client):

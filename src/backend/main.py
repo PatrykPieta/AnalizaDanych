@@ -11,14 +11,18 @@ from pathlib import Path
 import sys
 from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 # Dołączenie ścieżki projektu
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 from src.ml.predict import SalaryPredictor
 
@@ -70,6 +74,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
 
 
 # ============================================================================
@@ -146,23 +154,47 @@ class BatchPredictionResponse(BaseModel):
 # Endpointy REST API
 # ============================================================================
 
-@app.get("/", tags=["Status"])
-def root_status() -> Dict[str, Any]:
-    """Informacje powitalne o API i statusie modelu."""
+@app.get("/", tags=["UI & Status"])
+def root_endpoint(request: Request):
+    """
+    Dla przeglądarek internetowych serwuje nowoczesny kalkulator stawek (HTML/Tailwind UI).
+    Dla zapytań API (Accept: application/json) zwraca status serwisu w formacie JSON.
+    """
+    accept = request.headers.get("accept", "")
+    index_html = STATIC_DIR / "index.html"
+    if ("text/html" in accept or "application/json" not in accept) and index_html.exists():
+        return FileResponse(index_html, media_type="text/html")
+
+    return JSONResponse(
+        {
+            "project": "IT-Salary-Predictor API",
+            "author_role": "Osoba 3: Inżynier ML",
+            "status": "online",
+            "model_loaded": predictor.is_loaded if predictor else False,
+            "docs_url": "/docs",
+            "ui_url": "/",
+            "endpoints": {
+                "predict": "POST /api/predict",
+                "batch_predict": "POST /api/batch-predict",
+                "metadata": "GET /api/metadata",
+                "metrics": "GET /api/metrics",
+                "health": "GET /health",
+            },
+        }
+    )
+
+
+@app.get("/api/status", tags=["Status"])
+def api_status() -> Dict[str, Any]:
+    """Zwraca metadane i status serwisu w JSON."""
     return {
         "project": "IT-Salary-Predictor API",
         "author_role": "Osoba 3: Inżynier ML",
         "status": "online",
         "model_loaded": predictor.is_loaded if predictor else False,
         "docs_url": "/docs",
-        "endpoints": {
-            "predict": "POST /api/predict",
-            "batch_predict": "POST /api/batch-predict",
-            "metadata": "GET /api/metadata",
-            "metrics": "GET /api/metrics",
-            "health": "GET /health",
-        },
     }
+
 
 
 @app.get("/health", tags=["Status"])
