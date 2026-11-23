@@ -29,7 +29,8 @@ data/processed/*
 # Machine Learning models & binaries
 models/*
 !models/.gitkeep
-*.joblib
+!models/salary_model.joblib
+!models/metrics.json
 *.pkl
 *.onnx
 

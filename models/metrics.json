@@ -1,0 +1,60 @@
+{
+  "best_model": "RandomForest",
+  "test_metrics": {
+    "r2_score": 0.4299,
+    "rmse_pln": 5601.86,
+    "mae_pln": 3890.12,
+    "median_ae_pln": 2890.96,
+    "mape_pct": 18.01
+  },
+  "cv_r2_5fold": {
+    "mean": 0.5584,
+    "std": 0.0289
+  },
+  "top_features": {
+    "seniority_ordinal": 0.51377,
+    "skills_count": 0.05593,
+    "title_has_qa_tester": 0.02712,
+    "title_has_lead_principal_architect": 0.02708,
+    "contract_uop": 0.02322,
+    "cat_support": 0.02055,
+    "city_warszawa": 0.01804,
+    "contract_b2b": 0.01744,
+    "cat_game": 0.01632,
+    "cat_testing": 0.01587,
+    "cat_analytics": 0.01388,
+    "workplace_office": 0.00928,
+    "cat_ux": 0.0091,
+    "skill_Python": 0.00884,
+    "skill_Jira": 0.00875,
+    "cat_admin": 0.00835,
+    "workplace_hybrid": 0.00817,
+    "title_has_data_ai": 0.00734,
+    "city_inne": 0.00717,
+    "title_has_devops_cloud": 0.00704
+  },
+  "models_benchmarked": {
+    "Ridge": {
+      "r2_score": 0.3433,
+      "rmse_pln": 6012.04,
+      "mae_pln": 4181.63,
+      "median_ae_pln": 3178.38,
+      "mape_pct": 19.21
+    },
+    "RandomForest": {
+      "r2_score": 0.4299,
+      "rmse_pln": 5601.86,
+      "mae_pln": 3890.12,
+      "median_ae_pln": 2890.96,
+      "mape_pct": 18.01
+    },
+    "XGBoost": {
+      "r2_score": 0.4196,
+      "rmse_pln": 5652.1,
+      "mae_pln": 3913.8,
+      "median_ae_pln": 2903.22,
+      "mape_pct": 18.11
+    }
+  },
+  "timestamp": "2026-11-23T22:01:36.772504+00:00"
+}

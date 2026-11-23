@@ -88,3 +88,30 @@ Otwórz notebook analityczny w Jupyter Lab / VS Code:
 jupyter notebook notebooks/01_eda_and_cleaning.ipynb
 ```
 Notebook przeprowadzi Cię przez analizę stawek, rozkładów zarobków, ranking technologii oraz zapisze wyniki do tabeli `cleaned_offers`.
+
+### 6. Trenowanie Modelu ML (Osoba 3: Inżynier ML)
+Wytrenuj modele regresji (Ridge, Random Forest, XGBoost) do przewidywania stawek rynkowych:
+```bash
+python src/ml/train.py
+```
+*Skrypt wykonuje inżynierię cech, odcina skrajne anomalie stawek, porównuje modele na zbiorze testowym, przeprowadza 5-krotną walidację krzyżową (CV) i zapisuje wagi do `models/salary_model.joblib` oraz metryki do `models/metrics.json`.*
+
+### 7. Uruchomienie REST API (FastAPI)
+Uruchom serwer developerski:
+```bash
+uvicorn src.backend.main:app --host 0.0.0.0 --port 8000 --reload
+```
+Lub z poziomu Dockera:
+```bash
+docker compose up -d api
+```
+- Dokumentacja interaktywna Swagger UI: `http://localhost:8000/docs`
+- Endpoint predykcyjny: `POST http://localhost:8000/api/predict`
+- Metadane formularzy: `GET http://localhost:8000/api/metadata`
+- Metryki modelu: `GET http://localhost:8000/api/metrics`
+
+### 8. Uruchomienie Testów Automatycznych
+```bash
+pytest tests/ -v
+```
+

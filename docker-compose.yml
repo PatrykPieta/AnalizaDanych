@@ -26,6 +26,23 @@ services:
     depends_on:
       - db
 
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: it_salary_api
+    restart: always
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+    networks:
+      - salary_network
+    depends_on:
+      - db
+
+
 networks:
   salary_network:
     driver: bridge
