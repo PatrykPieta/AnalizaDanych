@@ -12,7 +12,7 @@ System realizuje pełny cykl życia danych (End-to-End Data Product): od zautoma
 | **Osoba 1: Inżynier Danych** | Reverse engineering API JustJoin.it, automatyzacja pobierania, wdrożenie bazy PostgreSQL w Dockerze, ładowanie danych surowych (JSONB). | `src/pipeline/scraper.py`<br>`src/pipeline/load_to_db.py`<br>`docker-compose.yml`<br>`docker/init.sql` |
 | **Osoba 2: Analityk Danych** | Czyszczenie i normalizacja tech stacku oraz widełek B2B/UoP, eksploracyjna analiza danych (EDA), zasilenie tabeli analitycznej `cleaned_offers`. | `src/pipeline/cleaner.py`<br>`notebooks/01_eda_and_cleaning.ipynb` |
 | **Osoba 3: Inżynier ML** | Inżynieria cech, trening modeli regresji (XGBoost, Random Forest), ewaluacja ($R^2$, RMSE, MAE), serwowanie wag modelu przez REST API (FastAPI). | `src/ml/train.py`<br>`src/backend/main.py`<br>`models/salary_model.joblib` |
-| **Osoba 4: Frontend Developer** | Nowoczesny interfejs w Vue 3 + Tailwind CSS + Chart.js: interaktywny predyktor wynagrodzeń zintegrowany z FastAPI, analiza wpływu umiejętności oraz wizualizacja ważności cech modelu ML. | `frontend/` (`App.vue`, `salaryApi.js`, `vite.config.js`) |
+| **Osoba 4: Frontend Developer** | Nowoczesny interfejs w Vue 3 + Tailwind CSS + Chart.js: interaktywny kalkulator wynagrodzeń zintegrowany z FastAPI, analiza wpływu umiejętności oraz wizualizacja ważności cech modelu ML. | `frontend/` (`App.vue`, `salaryApi.js`, `vite.config.js`) |
 
 ---
 
@@ -115,7 +115,7 @@ docker compose up -d api
 pytest tests/ -v
 ```
 
-### 9. Uruchomienie Frontendu — Predyktor Wynagrodzeń (Osoba 4: Frontend Developer)
+### 9. Uruchomienie Frontendu — Kalkulator Wynagrodzeń (Osoba 4: Frontend Developer)
 Po uruchomieniu backendu FastAPI (`http://localhost:8000`), uruchom interaktywny dashboard w Vue 3 + Tailwind CSS + Chart.js:
 ```bash
 cd frontend

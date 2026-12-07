@@ -8,7 +8,7 @@ Aplikacja komunikuje się w czasie rzeczywistym z backendem REST API (**FastAPI*
 
 ## ✨ Główne funkcjonalności
 
-- **Predyktor Wynagrodzeń IT (Live ML)** — reaktywny formularz obsługujący wszystkie cechy wejściowe modelu regresji:
+- **Kalkulator Wynagrodzeń IT (Live ML)** — reaktywny formularz obsługujący wszystkie cechy wejściowe modelu regresji:
   - poziom doświadczenia (`Intern`, `Junior`, `Mid`, `Senior`, `Manager`, `C-Level`),
   - główna kategoria technologiczna (`Python`, `JavaScript / Frontend`, `Java`, `DevOps / Cloud`, `AI / ML`, `Data`, `.NET`, `Go` i inne ze słownika modelu),
   - tryb pracy (`Remote`, `Hybrid`, `Office`),
