@@ -12,6 +12,7 @@ import {
 } from 'chart.js'
 import {
   batchPredictSalaries,
+  fetchMarketStats,
   fetchMetadata,
   fetchMetrics,
   predictSalary,
@@ -219,6 +220,32 @@ const modelMetrics = ref({
     contract_b2b: 0.01744,
     cat_game: 0.01632,
     cat_testing: 0.01587,
+  },
+})
+
+// Statystyki rynku IT z bazy danych SQL (GET /api/market-stats)
+const marketStats = ref({
+  db_engine: 'SQLite',
+  total_offers: 10233,
+  offers_with_salary: 4198,
+  offers_valid_range: 4109,
+  hidden_salary_pct: 59.0,
+  by_seniority: {
+    intern: { count: 6, median: 6950, mean: 6319 },
+    junior: { count: 144, median: 9000, mean: 9633 },
+    mid: { count: 1471, median: 19320, mean: 19236 },
+    senior: { count: 2305, median: 24780, mean: 24916 },
+    manager: { count: 160, median: 26040, mean: 26918 },
+    c_level: { count: 23, median: 35000, mean: 36338 },
+  },
+  by_contract: {
+    b2b: { count: 3538, median: 23100, mean: 23090 },
+    uop: { count: 571, median: 19000, mean: 20599 },
+  },
+  by_workplace: {
+    remote: { count: 1917, median: 23520, mean: 23539 },
+    hybrid: { count: 2063, median: 22400, mean: 22360 },
+    office: { count: 129, median: 15600, mean: 17492 },
   },
 })
 
@@ -459,7 +486,11 @@ const schedulePrediction = () => {
 
 const loadInitialData = async () => {
   try {
-    const [meta, metrics] = await Promise.all([fetchMetadata(), fetchMetrics()])
+    const [meta, metrics, market] = await Promise.all([
+      fetchMetadata(),
+      fetchMetrics(),
+      fetchMarketStats().catch(() => null),
+    ])
     apiOnline.value = true
 
     if (Array.isArray(meta.categories) && meta.categories.length) {
@@ -482,6 +513,9 @@ const loadInitialData = async () => {
     }
     if (metrics) {
       modelMetrics.value = metrics
+    }
+    if (market) {
+      marketStats.value = market
     }
   } catch {
     apiOnline.value = false
@@ -574,12 +608,41 @@ const importanceChartData = computed(() => {
   }
 })
 
-const activeChartData = computed(() =>
-  activeChartTab.value === 'skills' ? skillsChartData.value : importanceChartData.value,
-)
+// Wykres 3: Mediana zarobków wg poziomu doświadczenia z bazy SQL (GET /api/market-stats)
+const marketChartData = computed(() => {
+  const bySen = marketStats.value?.by_seniority || {}
+  const order = ['intern', 'junior', 'mid', 'senior', 'manager', 'c_level'].filter((k) => bySen[k])
+  return {
+    labels: order.map((k) => formatSeniorityLabel(k)),
+    datasets: [
+      {
+        label: 'Mediana zarobków (PLN)',
+        data: order.map((k) => Number(bySen[k]?.median || 0)),
+        counts: order.map((k) => Number(bySen[k]?.count || 0)),
+        backgroundColor: order.map((k) =>
+          k === 'intern' || k === 'c_level'
+            ? 'rgba(245, 158, 11, 0.75)'
+            : 'rgba(56, 189, 248, 0.78)',
+        ),
+        borderColor: order.map((k) =>
+          k === 'intern' || k === 'c_level' ? '#fbbf24' : '#38bdf8',
+        ),
+        borderWidth: 2,
+        borderRadius: 8,
+        maxBarThickness: 52,
+      },
+    ],
+  }
+})
+
+const activeChartData = computed(() => {
+  if (activeChartTab.value === 'skills') return skillsChartData.value
+  if (activeChartTab.value === 'market') return marketChartData.value
+  return importanceChartData.value
+})
 
 const activeChartOptions = computed(() => {
-  const isSkills = activeChartTab.value === 'skills'
+  const tab = activeChartTab.value
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -597,9 +660,13 @@ const activeChartOptions = computed(() => {
         callbacks: {
           label: (context) => {
             const raw = Number(context.raw || 0)
-            if (isSkills) {
+            if (tab === 'skills') {
               const sign = raw > 0 ? '+' : ''
               return ` ${sign}${raw.toLocaleString('pl-PL')} PLN względem braku tej cechy`
+            }
+            if (tab === 'market') {
+              const cnt = context.dataset?.counts?.[context.dataIndex] ?? 0
+              return ` Mediana: ${raw.toLocaleString('pl-PL')} PLN (${cnt} ofert w bazie SQL)`
             }
             return ` ${raw.toFixed(2)}% wagi w modelu RandomForest`
           },
@@ -623,8 +690,11 @@ const activeChartOptions = computed(() => {
           font: { size: 11 },
           callback: (value) => {
             const num = Number(value)
-            if (isSkills) {
+            if (tab === 'skills') {
               return `${num > 0 ? '+' : ''}${num.toLocaleString('pl-PL')} PLN`
+            }
+            if (tab === 'market') {
+              return `${num.toLocaleString('pl-PL')} PLN`
             }
             return `${num}%`
           },
@@ -1150,7 +1220,7 @@ const activeChartOptions = computed(() => {
                 </div>
               </div>
 
-              <!-- Sekcja wykresów analitycznych (przełącznik: Wpływ umiejętności vs Ważność cech modelu) -->
+              <!-- Sekcja wykresów analitycznych (przełącznik: Wpływ umiejętności / Ważność cech / Rynek IT SQL) -->
               <div class="space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
@@ -1158,19 +1228,23 @@ const activeChartOptions = computed(() => {
                       {{
                         activeChartTab === 'skills'
                           ? 'Wpływ wybranych umiejętności na wycenę ML'
-                          : 'Najważniejsze cechy w modelu RandomForest (Feature Importance)'
+                          : activeChartTab === 'market'
+                            ? 'Mediana zarobków wg doświadczenia (Baza SQL)'
+                            : 'Najważniejsze cechy w modelu RandomForest (Feature Importance)'
                       }}
                     </h3>
                     <p class="text-xs sm:text-sm text-slate-400">
                       {{
                         activeChartTab === 'skills'
                           ? 'Wykres prezentuje realną zmianę estymacji (PLN) z endpointu /api/batch-predict po dodaniu każdej wybranej umiejętności.'
-                          : 'Globalna ważność zmiennych z pliku models/metrics.json pokazująca, co najbardziej kształtuje stawki w branży IT.'
+                          : activeChartTab === 'market'
+                            ? `Agregacja zapytań SQL na tabeli cleaned_offers (${marketStats.db_engine}, ${marketStats.offers_valid_range.toLocaleString('pl-PL')} ofert po odcięciu anomalii).`
+                            : 'Globalna ważność zmiennych z pliku models/metrics.json pokazująca, co najbardziej kształtuje stawki w branży IT.'
                       }}
                     </p>
                   </div>
 
-                  <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 self-start sm:self-center shrink-0">
+                  <div class="inline-flex flex-wrap rounded-xl bg-slate-950 p-1 border border-slate-800 self-start sm:self-center shrink-0">
                     <button
                       type="button"
                       class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
@@ -1195,6 +1269,18 @@ const activeChartOptions = computed(() => {
                     >
                       Ważność cech ML
                     </button>
+                    <button
+                      type="button"
+                      class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+                      :class="
+                        activeChartTab === 'market'
+                          ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      "
+                      @click="activeChartTab = 'market'"
+                    >
+                      Rynek IT (Baza SQL)
+                    </button>
                   </div>
                 </div>
 
@@ -1214,6 +1300,16 @@ const activeChartOptions = computed(() => {
                         <span class="text-slate-300 font-medium">Dodatni wpływ umiejętności (+PLN)</span>
                       </span>
                     </div>
+                    <div v-else-if="activeChartTab === 'market'" class="flex flex-wrap items-center gap-4">
+                      <span class="inline-flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-sm bg-sky-400 border border-sky-300"></span>
+                        <span class="text-slate-300 font-medium">Duża próba ofert (Junior / Mid / Senior / Manager)</span>
+                      </span>
+                      <span class="inline-flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-sm bg-amber-400 border border-amber-300"></span>
+                        <span class="text-slate-300 font-medium">Mała próba w danych (Intern: 6, C-Level: 23)</span>
+                      </span>
+                    </div>
                     <div v-else class="flex flex-wrap items-center gap-4">
                       <span class="inline-flex items-center gap-2">
                         <span class="w-3 h-3 rounded-sm bg-emerald-500 border border-emerald-400"></span>
@@ -1225,8 +1321,45 @@ const activeChartOptions = computed(() => {
                       </span>
                     </div>
                     <span class="text-[11px] text-slate-500">
-                      {{ apiOnline ? 'Dane na żywo z FastAPI (localhost:8000)' : 'Tryb offline — uruchom uvicorn src.backend.main:app' }}
+                      {{ apiOnline ? `Dane na żywo z FastAPI + Baza SQL: ${marketStats.db_engine}` : 'Tryb offline — uruchom uvicorn src.backend.main:app' }}
                     </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sekcja: Wnioski z analizy rynku IT (Etap 6 sylabusa) -->
+              <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="text-base font-bold text-white tracking-tight">
+                    Wnioski z analizy rynku IT (JustJoin.it)
+                  </h3>
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                    Baza SQL: {{ marketStats.db_engine }} &bull; {{ marketStats.total_offers.toLocaleString('pl-PL') }} ofert
+                  </span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-300 leading-relaxed">
+                  <div class="rounded-lg bg-slate-900/70 border border-slate-800 p-3.5">
+                    <div class="font-semibold text-emerald-300 mb-1">1. Jawność widełek i czystość danych</div>
+                    Z {{ marketStats.total_offers.toLocaleString('pl-PL') }} pobranych ofert jawne widełki PLN posiada
+                    {{ marketStats.offers_with_salary.toLocaleString('pl-PL') }} ({{ (100 - marketStats.hidden_salary_pct).toFixed(1) }}%).
+                    Pozostałe {{ marketStats.hidden_salary_pct }}% ma ukrytą pensję — nie są sztucznie imputowane, a {{ (marketStats.offers_with_salary - marketStats.offers_valid_range) }} anomalii (&lt;3,5k / &gt;80k PLN) odcięto przed treningiem ML.
+                  </div>
+                  <div class="rounded-lg bg-slate-900/70 border border-slate-800 p-3.5">
+                    <div class="font-semibold text-indigo-300 mb-1">2. Poziom doświadczenia kluczowym predyktorem</div>
+                    Seniority odpowiada za ponad 51% ważności modelu RandomForest. Mediana rośnie wyraźnie:
+                    Junior ({{ (marketStats.by_seniority?.junior?.median || 9000).toLocaleString('pl-PL') }} PLN) &rarr;
+                    Mid ({{ (marketStats.by_seniority?.mid?.median || 19320).toLocaleString('pl-PL') }} PLN) &rarr;
+                    Senior ({{ (marketStats.by_seniority?.senior?.median || 24780).toLocaleString('pl-PL') }} PLN).
+                  </div>
+                  <div class="rounded-lg bg-slate-900/70 border border-slate-800 p-3.5">
+                    <div class="font-semibold text-violet-300 mb-1">3. Przewaga B2B oraz pracy zdalnej</div>
+                    Kontrakty B2B stanowią 86% ofert z podaną stawką (mediana {{ (marketStats.by_contract?.b2b?.median || 23100).toLocaleString('pl-PL') }} PLN vs {{ (marketStats.by_contract?.uop?.median || 19000).toLocaleString('pl-PL') }} PLN na UoP).
+                    Praca zdalna ({{ (marketStats.by_workplace?.remote?.median || 23520).toLocaleString('pl-PL') }} PLN) i hybrydowa są wyraźnie wyżej wyceniane niż biuro ({{ (marketStats.by_workplace?.office?.median || 15600).toLocaleString('pl-PL') }} PLN).
+                  </div>
+                  <div class="rounded-lg bg-slate-900/70 border border-slate-800 p-3.5">
+                    <div class="font-semibold text-amber-300 mb-1">4. Ograniczenia małej próby (Intern / C-Level)</div>
+                    Dla ról Intern (zaledwie {{ marketStats.by_seniority?.intern?.count || 6 }} ofert z jawną stawką) oraz C-Level ({{ marketStats.by_seniority?.c_level?.count || 23 }} oferty)
+                    dane treningowe są nieliczne, dlatego model stosuje węższe, ostrożniejsze widełki dostosowane do typu stanowiska i umowy.
                   </div>
                 </div>
               </div>

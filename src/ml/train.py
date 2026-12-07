@@ -35,6 +35,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
 
 from src.ml.feature_engineering import SalaryFeatureTransformer
+from src.pipeline.db import fetch_cleaned_offers_df
 
 logging.basicConfig(
     level=logging.INFO,
@@ -49,12 +50,16 @@ def load_and_filter_data(
     min_salary: float = 3500.0,
     max_salary: float = 80000.0,
 ) -> pd.DataFrame:
-    """Ładuje dane i filtruje anomalie oraz oferty bez ujawnionych zarobków."""
-    if not csv_path.exists():
-        raise FileNotFoundError(f"Nie znaleziono pliku danych: {csv_path}")
+    """Ładuje dane z relacyjnej bazy danych (lub fallback CSV) i filtruje anomalie."""
+    try:
+        df = fetch_cleaned_offers_df()
+        logger.info("Załadowano zbiór danych z relacyjnej bazy danych (%d wierszy)", len(df))
+    except Exception as err:
+        logger.warning("Odczyt z bazy nieudany (%s) — ładowanie z CSV: %s", err, csv_path)
+        if not csv_path.exists():
+            raise FileNotFoundError(f"Nie znaleziono pliku danych: {csv_path}")
+        df = pd.read_csv(csv_path)
 
-    logger.info("Ładowanie zbioru danych z %s", csv_path)
-    df = pd.read_csv(csv_path)
     initial_len = len(df)
 
     # Filtrowanie ofert z zarobkami

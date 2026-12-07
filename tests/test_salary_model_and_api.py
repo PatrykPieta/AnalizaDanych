@@ -223,3 +223,49 @@ def test_api_rejects_more_than_10_skills(client):
     }
     response = client.post("/api/predict", json=payload)
     assert response.status_code == 422
+
+
+def test_api_market_stats_from_db(client):
+    """Sprawdza, czy endpoint /api/market-stats odpytuje relacyjną bazę SQL i zwraca statystyki."""
+    response = client.get("/api/market-stats")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["db_engine"] in {"PostgreSQL", "SQLite"}
+    assert data["total_offers"] > 10000
+    assert "c_level" in data["by_seniority"]
+    assert "senior" in data["by_seniority"]
+
+
+def test_band_widths_differ_by_seniority_and_contract(predictor):
+    """Sprawdza, czy szerokość widełek zależy od stanowiska (intern vs c_level) i umowy (b2b vs uop)."""
+    intern_res = predictor.predict_one(
+        category="python",
+        seniority="intern",
+        primary_contract_type="uop",
+        skills=["Python"],
+    )
+    clevel_res = predictor.predict_one(
+        category="python",
+        seniority="c_level",
+        primary_contract_type="b2b",
+        skills=["Python", "AWS"],
+    )
+    intern_spread = intern_res["salary_range_high"] - intern_res["salary_range_low"]
+    clevel_spread = clevel_res["salary_range_high"] - clevel_res["salary_range_low"]
+    assert intern_spread < clevel_spread
+
+    mid_b2b = predictor.predict_one(
+        category="python",
+        seniority="mid",
+        primary_contract_type="b2b",
+        skills=["Python", "Docker"],
+    )
+    mid_uop = predictor.predict_one(
+        category="python",
+        seniority="mid",
+        primary_contract_type="uop",
+        skills=["Python", "Docker"],
+    )
+    b2b_rel = (mid_b2b["salary_range_high"] - mid_b2b["salary_range_low"]) / mid_b2b["predicted_salary_monthly"]
+    uop_rel = (mid_uop["salary_range_high"] - mid_uop["salary_range_low"]) / mid_uop["predicted_salary_monthly"]
+    assert b2b_rel < uop_rel

@@ -36,6 +36,10 @@ export function fetchMetrics() {
   return requestJson('/api/metrics')
 }
 
+export function fetchMarketStats() {
+  return requestJson('/api/market-stats')
+}
+
 export function predictSalary(payload) {
   return requestJson('/api/predict', {
     method: 'POST',

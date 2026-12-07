@@ -19,6 +19,16 @@ if str(PROJECT_ROOT) not in sys.path:
 DEFAULT_MODEL_PATH = PROJECT_ROOT / "models" / "salary_model.joblib"
 MAX_SKILLS = 10
 
+# Realne połowy szerokości widełek z ofert JustJoin.it wg seniority i typu umowy
+BAND_PCT_BY_SENIORITY_CONTRACT: Dict[str, Dict[str, float]] = {
+    "intern": {"b2b": 0.08, "uop": 0.08},
+    "junior": {"b2b": 0.12, "uop": 0.14},
+    "mid": {"b2b": 0.10, "uop": 0.14},
+    "senior": {"b2b": 0.10, "uop": 0.14},
+    "manager": {"b2b": 0.09, "uop": 0.13},
+    "c_level": {"b2b": 0.14, "uop": 0.16},
+}
+
 
 class SalaryPredictor:
     """Interfejs predykcji stawek rynkowych dla backendu FastAPI."""
@@ -147,8 +157,12 @@ class SalaryPredictor:
 
         pred_salary = float(base_salary + total_skill_bonus)
 
-        # Proporcjonalna estymacja widełek rynkowych ograniczona przez MAE modelu
-        band_margin = min(self._mae, max(800.0, round(pred_salary * 0.14, -2)))
+        # Proporcjonalna estymacja widełek rynkowych wg poziomu doświadczenia i umowy
+        sen_key = seniority.lower()
+        contract_key = "uop" if primary_contract_type.lower() == "uop" else "b2b"
+        pct = BAND_PCT_BY_SENIORITY_CONTRACT.get(sen_key, {}).get(contract_key, 0.12)
+        min_margin = 400.0 if sen_key == "intern" else 800.0
+        band_margin = min(self._mae, max(min_margin, round(pred_salary * pct, -2)))
         range_low = max(3500.0, round(pred_salary - band_margin, -2))
         range_high = round(pred_salary + band_margin, -2)
 

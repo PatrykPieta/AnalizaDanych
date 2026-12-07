@@ -25,6 +25,7 @@ if str(PROJECT_ROOT) not in sys.path:
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 from src.ml.predict import SalaryPredictor
+from src.pipeline.db import query_market_stats_from_db
 
 logging.basicConfig(
     level=logging.INFO,
@@ -179,6 +180,7 @@ def root_endpoint(request: Request):
                 "batch_predict": "POST /api/batch-predict",
                 "metadata": "GET /api/metadata",
                 "metrics": "GET /api/metrics",
+                "market_stats": "GET /api/market-stats",
                 "health": "GET /health",
             },
         }
@@ -239,6 +241,19 @@ def get_model_metrics() -> Dict[str, Any]:
         status_code=status.HTTP_404_NOT_FOUND,
         detail="Brak pliku metryk models/metrics.json.",
     )
+
+
+@app.get("/api/market-stats", tags=["Database Analytics"])
+def get_market_stats() -> Dict[str, Any]:
+    """Zwraca zagregowane statystyki rynku IT bezpośrednio z relacyjnej bazy danych (PostgreSQL / SQLite)."""
+    try:
+        return query_market_stats_from_db()
+    except Exception as e:
+        logger.exception("Błąd odczytu statystyk z bazy danych: %s", e)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Błąd zapytania SQL: {str(e)}",
+        )
 
 
 @app.post(
