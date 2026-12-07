@@ -164,3 +164,62 @@ def test_api_validation_error(client):
     """Wysyłanie pustego body powinno skutkować błędem 422."""
     response = client.post("/api/predict", json={})
     assert response.status_code == 422
+
+
+def test_adding_skill_never_lowers_salary(predictor):
+    """Dodanie umiejętności nie może obniżać wyceny względem profilu bez nich lub z mniejszą liczbą skilli."""
+    skills = ["Python", "Docker", "AWS", "Jira", "Testing"]
+    base = predictor.predict_one(
+        category="python",
+        seniority="senior",
+        workplace_type="remote",
+        city="Warszawa",
+        primary_contract_type="b2b",
+        skills=[],
+    )["predicted_salary_monthly"]
+
+    full = predictor.predict_one(
+        category="python",
+        seniority="senior",
+        workplace_type="remote",
+        city="Warszawa",
+        primary_contract_type="b2b",
+        skills=skills,
+    )["predicted_salary_monthly"]
+
+    assert full > base
+    for sk in skills:
+        without = predictor.predict_one(
+            category="python",
+            seniority="senior",
+            workplace_type="remote",
+            city="Warszawa",
+            primary_contract_type="b2b",
+            skills=[s for s in skills if s != sk],
+        )["predicted_salary_monthly"]
+        assert full > without, f"Dodanie {sk} obniżyło lub nie podniosło wyceny"
+
+
+def test_junior_salary_range_is_realistic(predictor):
+    """Widełki dla juniora na UoP powinny być proporcjonalne do pensji, a nie stałe +-MAE."""
+    res = predictor.predict_one(
+        category="python",
+        seniority="junior",
+        workplace_type="office",
+        city="Warszawa",
+        primary_contract_type="uop",
+        skills=["Python"],
+    )
+    spread = res["salary_range_high"] - res["salary_range_low"]
+    assert spread <= 4500.0, f"Zbyt szerokie widełki dla juniora: {spread}"
+
+
+def test_api_rejects_more_than_10_skills(client):
+    """API powinno odrzucać profil z więcej niż 10 umiejętnościami (HTTP 422)."""
+    payload = {
+        "category": "python",
+        "seniority": "mid",
+        "skills": [f"Skill{i}" for i in range(11)],
+    }
+    response = client.post("/api/predict", json=payload)
+    assert response.status_code == 422

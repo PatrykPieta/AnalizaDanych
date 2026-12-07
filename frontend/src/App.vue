@@ -48,6 +48,7 @@ const DEFAULT_CATEGORIES = [
   'other',
 ]
 
+const MAX_SKILLS = 10
 const DEFAULT_SENIORITIES = ['intern', 'junior', 'mid', 'senior', 'manager', 'c_level']
 const DEFAULT_WORKPLACES = ['remote', 'hybrid', 'office']
 const DEFAULT_CITIES = [
@@ -165,6 +166,7 @@ const jobTitle = ref('')
 const selectedSkills = ref(['Python', 'Docker', 'AWS', 'SQL'])
 const customSkillInput = ref('')
 const showAllSkills = ref(false)
+const isSkillLimitReached = computed(() => selectedSkills.value.length >= MAX_SKILLS)
 
 // Stan połączenia z backendem ML (FastAPI)
 const apiOnline = ref(false)
@@ -274,11 +276,13 @@ const toggleSkill = (skillName) => {
   if (index > -1) {
     selectedSkills.value.splice(index, 1)
   } else {
+    if (isSkillLimitReached.value) return
     selectedSkills.value.push(skillName)
   }
 }
 
 const addCustomSkill = () => {
+  if (isSkillLimitReached.value) return
   const trimmed = customSkillInput.value.trim()
   if (!trimmed) return
 
@@ -361,7 +365,7 @@ const computeLocalFallback = () => {
     workMod
 
   const predicted = Math.round((rawBase + totalSkills) * contractMult / 100) * 100
-  const margin = Math.max(3200, Math.round((predicted * 0.14) / 100) * 100)
+  const margin = Math.min(3900, Math.max(800, Math.round((predicted * 0.14) / 100) * 100))
 
   prediction.value = {
     predicted_salary_monthly: predicted,
@@ -956,6 +960,16 @@ const activeChartOptions = computed(() => {
                       <span
                         class="px-2 py-0.5 rounded-full text-[11px] font-semibold border"
                         :class="
+                          isSkillLimitReached
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                            : 'bg-slate-800/90 text-slate-300 border-slate-700'
+                        "
+                      >
+                        {{ selectedSkills.length }} / {{ MAX_SKILLS }}
+                      </span>
+                      <span
+                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+                        :class="
                           stackTotalImpact >= 0
                             ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                             : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
@@ -967,6 +981,12 @@ const activeChartOptions = computed(() => {
                     <p class="mt-1 text-xs text-slate-400">
                       Lista zasilana słownikiem top {{ availableSkills.length }} technologii z modelu ML. Możesz też wpisać własne.
                     </p>
+                    <p
+                      v-if="isSkillLimitReached"
+                      class="mt-1.5 text-xs font-medium text-amber-300"
+                    >
+                      Osiągnięto limit 10 umiejętności (maksimum w danych treningowych JustJoin.it). Odznacz jedną, aby dodać kolejną.
+                    </p>
                   </div>
 
                   <!-- Pole do wpisania własnej technologii -->
@@ -974,13 +994,15 @@ const activeChartOptions = computed(() => {
                     <input
                       v-model="customSkillInput"
                       type="text"
+                      :disabled="isSkillLimitReached"
                       placeholder="Dodaj np. FastAPI, Rust..."
-                      class="w-full sm:w-52 rounded-xl bg-slate-900 border border-slate-700/80 px-3.5 py-2 text-xs font-medium text-white placeholder-slate-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+                      class="w-full sm:w-52 rounded-xl bg-slate-900 border border-slate-700/80 px-3.5 py-2 text-xs font-medium text-white placeholder-slate-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
                       @keydown.enter.prevent="addCustomSkill"
                     />
                     <button
                       type="button"
-                      class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-violet-600/25 text-violet-200 border border-violet-500/40 hover:bg-violet-600/40 transition-colors cursor-pointer"
+                      :disabled="isSkillLimitReached"
+                      class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-violet-600/25 text-violet-200 border border-violet-500/40 hover:bg-violet-600/40 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       @click="addCustomSkill"
                     >
                       + Dodaj
@@ -994,11 +1016,14 @@ const activeChartOptions = computed(() => {
                     v-for="skill in visibleSkills"
                     :key="skill"
                     type="button"
-                    class="inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all cursor-pointer select-none"
+                    :disabled="isSkillLimitReached && !selectedSkills.includes(skill)"
+                    class="inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all select-none"
                     :class="
                       selectedSkills.includes(skill)
-                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 shadow-sm shadow-emerald-950/50'
-                        : 'bg-slate-900/90 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200'
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 shadow-sm shadow-emerald-950/50 cursor-pointer'
+                        : isSkillLimitReached
+                          ? 'bg-slate-900/50 text-slate-600 border-slate-800/60 opacity-40 cursor-not-allowed'
+                          : 'bg-slate-900/90 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200 cursor-pointer'
                     "
                     @click="toggleSkill(skill)"
                   >

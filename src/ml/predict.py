@@ -17,6 +17,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
 
 DEFAULT_MODEL_PATH = PROJECT_ROOT / "models" / "salary_model.joblib"
+MAX_SKILLS = 10
 
 
 class SalaryPredictor:
@@ -74,6 +75,14 @@ class SalaryPredictor:
             "metrics": self._metrics,
         }
 
+    def _raw_predict(self, input_dict: Dict[str, Any]) -> float:
+        """Wykonuje surową (niezaokrągloną) predykcję modelu dla słownika wejściowego."""
+        X = self._transformer.transform_single(input_dict)
+        if self._bundle.get("use_log_target", True):
+            pred_log = self._model.predict(X)[0]
+            return float(np.expm1(pred_log))
+        return float(self._model.predict(X)[0])
+
     def predict_one(
         self,
         category: str,
@@ -89,42 +98,61 @@ class SalaryPredictor:
         if not self.is_loaded:
             raise RuntimeError("Model nie został załadowany.")
 
-        skills = skills or []
+        raw_skills = skills or []
+        seen_skills = set()
+        deduped: List[str] = []
+        for sk in raw_skills:
+            cleaned_sk = str(sk).strip()
+            if cleaned_sk and cleaned_sk.lower() not in seen_skills:
+                seen_skills.add(cleaned_sk.lower())
+                deduped.append(cleaned_sk)
+        skills = deduped[:MAX_SKILLS]
+
         if is_remote is None:
             is_remote = workplace_type.lower() == "remote"
 
-        input_dict = {
+        base_input = {
             "category": category.lower(),
             "seniority": seniority.lower(),
             "workplace_type": workplace_type.lower(),
             "city": city,
             "is_remote": is_remote,
             "primary_contract_type": primary_contract_type.lower(),
-            "skills": skills,
-            "skills_count": len(skills),
+            "skills": [],
+            "skills_count": 0,
             "title": title,
         }
 
-        # Transformacja cech
-        X = self._transformer.transform_single(input_dict)
+        base_raw = self._raw_predict(base_input)
+        base_salary = round(base_raw, -2)
 
-        # Predykcja
-        if self._bundle.get("use_log_target", True):
-            pred_log = self._model.predict(X)[0]
-            pred_salary = float(np.expm1(pred_log))
-        else:
-            pred_salary = float(self._model.predict(X)[0])
+        vocab_lower = {s.lower(): s for s in self._transformer.vocabulary_skills_}
+        top_importances = self._bundle.get("top_feature_importances", {})
 
-        # Zaokrąglenie do 100 PLN (standard rynkowy)
-        pred_salary = round(pred_salary, -2)
+        total_skill_bonus = 0.0
+        for sk in skills:
+            single_input = {**base_input, "skills": [sk], "skills_count": 1}
+            raw_lift = self._raw_predict(single_input) - base_raw
+            if sk.lower() in vocab_lower:
+                canon = vocab_lower[sk.lower()]
+                imp = float(top_importances.get(f"skill_{canon}", 0.0))
+                floor_bonus = max(200.0, base_raw * 0.012 + imp * base_raw * 10.0)
+                cap_bonus = max(floor_bonus, base_raw * 0.08)
+                skill_bonus = min(max(raw_lift, floor_bonus), cap_bonus)
+            else:
+                skill_bonus = max(100.0, base_raw * 0.008)
 
-        # Estymacja widełek rynkowych na bazie błędu MAE
-        band_margin = max(self._mae, pred_salary * 0.12)
+            delta = max(100.0, round(skill_bonus, -2))
+            total_skill_bonus += delta
+
+        pred_salary = float(base_salary + total_skill_bonus)
+
+        # Proporcjonalna estymacja widełek rynkowych ograniczona przez MAE modelu
+        band_margin = min(self._mae, max(800.0, round(pred_salary * 0.14, -2)))
         range_low = max(3500.0, round(pred_salary - band_margin, -2))
         range_high = round(pred_salary + band_margin, -2)
 
         # Dopasowane rozpoznane umiejętności
-        vocab_lower = {s.lower(): s for s in self._transformer.vocabulary_skills_}
         matched = [vocab_lower[s.lower()] for s in skills if s.lower() in vocab_lower]
 
         return {

@@ -116,7 +116,8 @@ class SalaryPredictionRequest(BaseModel):
     )
     skills: List[str] = Field(
         default=[],
-        description="Lista technologii i umiejętności kandydata",
+        max_length=10,
+        description="Lista technologii i umiejętności kandydata (maksymalnie 10)",
         examples=[["Python", "Docker", "AWS", "FastAPI", "PostgreSQL"]],
     )
     title: Optional[str] = Field(
