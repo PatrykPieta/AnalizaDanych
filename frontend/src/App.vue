@@ -743,7 +743,7 @@ const activeChartOptions = computed(() => {
               </span>
             </div>
             <p class="text-xs text-slate-400 hidden sm:block">
-              Predykator wynagrodzeń zintegrowany z modelem RandomForest (JustJoin.it AGH)
+              Predyktor wynagrodzeń zintegrowany z modelem RandomForest (JustJoin.it AGH)
             </p>
           </div>
         </div>
@@ -820,7 +820,7 @@ const activeChartOptions = computed(() => {
           </button>
         </div>
 
-        <!-- Centralna karta predykatora wynagrodzeń -->
+        <!-- Centralna karta predyktora wynagrodzeń -->
         <section
           aria-labelledby="calculator-card-title"
           class="rounded-2xl bg-slate-900/90 border border-slate-800 shadow-2xl shadow-black/50 overflow-hidden"
@@ -836,7 +836,7 @@ const activeChartOptions = computed(() => {
                   Moduł predykcyjny ML
                 </span>
                 <h1 id="calculator-card-title" class="mt-1 text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                  Predykator Wynagrodzeń IT
+                  Predyktor Wynagrodzeń IT
                 </h1>
                 <p class="mt-1 text-sm text-slate-400">
                   Wypełnij profil stanowiska — aplikacja odpytuje wytrenowany model regresji
@@ -873,7 +873,7 @@ const activeChartOptions = computed(() => {
               </div>
             </div>
 
-            <!-- Interaktywny formularz predykatora -->
+            <!-- Interaktywny formularz predyktora -->
             <form class="mt-8 space-y-7" @submit.prevent>
               <!-- 4 główne dropdowny: Poziom doświadczenia, Kategoria/Technologia, Tryb pracy, Lokalizacja -->
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
