@@ -234,6 +234,8 @@ def test_api_market_stats_from_db(client):
     assert data["total_offers"] > 10000
     assert "c_level" in data["by_seniority"]
     assert "senior" in data["by_seniority"]
+    assert isinstance(data["top_skills"], list) and len(data["top_skills"]) > 0
+    assert isinstance(data["by_category"], list) and len(data["by_category"]) > 0
 
 
 def test_band_widths_differ_by_seniority_and_contract(predictor):

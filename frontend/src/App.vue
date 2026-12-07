@@ -20,36 +20,13 @@ import {
 
 ChartJS.register(Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale)
 
-// Domyślne metadane (zgodne ze schematem modelu RandomForest, nadpisywane przez GET /api/metadata)
-const DEFAULT_CATEGORIES = [
-  'python',
-  'javascript',
-  'java',
-  'net',
-  'devops',
-  'data',
-  'ai',
-  'go',
-  'c',
-  'mobile',
-  'testing',
-  'security',
-  'analytics',
-  'architecture',
-  'ux',
-  'pm',
-  'admin',
-  'php',
-  'ruby',
-  'scala',
-  'erp',
-  'game',
-  'support',
-  'html',
-  'other',
-]
-
 const MAX_SKILLS = 10
+
+const DEFAULT_CATEGORIES = [
+  'python', 'javascript', 'java', 'net', 'devops', 'data', 'ai', 'go', 'c',
+  'mobile', 'testing', 'security', 'analytics', 'architecture', 'ux', 'pm',
+  'admin', 'php', 'ruby', 'scala', 'erp', 'game', 'support', 'html', 'other',
+]
 const DEFAULT_SENIORITIES = ['intern', 'junior', 'mid', 'senior', 'manager', 'c_level']
 const DEFAULT_WORKPLACES = ['remote', 'hybrid', 'office']
 const DEFAULT_CITIES = [
@@ -62,28 +39,10 @@ const DEFAULT_CITIES = [
   'Łódź',
   'Inne',
 ]
-
 const DEFAULT_POPULAR_SKILLS = [
-  'Python',
-  'SQL',
-  'Docker',
-  'AWS',
-  'Kubernetes',
-  'TypeScript',
-  'JavaScript',
-  'React',
-  'Vue',
-  'Node.js',
-  'Java',
-  'C#',
-  'PostgreSQL',
-  'Azure',
-  'GCP',
-  'CI/CD',
-  'Linux',
-  'Git',
-  'Terraform',
-  'Kafka',
+  'Python', 'SQL', 'Docker', 'AWS', 'Kubernetes', 'TypeScript', 'JavaScript',
+  'React', 'Vue', 'Node.js', 'Java', 'C#', 'PostgreSQL', 'Azure', 'GCP',
+  'CI/CD', 'Linux', 'Git', 'Terraform', 'Kafka',
 ]
 
 const CATEGORY_LABELS = {
@@ -115,18 +74,18 @@ const CATEGORY_LABELS = {
 }
 
 const SENIORITY_LABELS = {
-  intern: 'Intern / Stażysta',
+  intern: 'Intern',
   junior: 'Junior',
-  mid: 'Mid / Regular',
+  mid: 'Mid',
   senior: 'Senior',
-  manager: 'Manager / Lead',
-  c_level: 'C-Level / Executive',
+  manager: 'Manager',
+  c_level: 'C-Level',
 }
 
 const WORKPLACE_LABELS = {
-  remote: 'Remote (Zdalnie)',
-  hybrid: 'Hybrid (Hybrydowo)',
-  office: 'Office (Stacjonarnie)',
+  remote: 'Zdalnie (Remote)',
+  hybrid: 'Hybrydowo (Hybrid)',
+  office: 'Biuro (Office)',
 }
 
 const FEATURE_LABELS = {
@@ -150,14 +109,17 @@ const FEATURE_LABELS = {
   city_inne: 'Miasto: Inne',
 }
 
-// Listy opcji (dynamicznie zasilane z API)
+// Nawigacja główna
+const activePageTab = ref('calculator') // 'calculator' | 'data' | 'ml'
+
+// Opcje formularza
 const categories = ref([...DEFAULT_CATEGORIES])
 const seniorities = ref([...DEFAULT_SENIORITIES])
 const workplaceTypes = ref([...DEFAULT_WORKPLACES])
 const cities = ref([...DEFAULT_CITIES])
 const availableSkills = ref([...DEFAULT_POPULAR_SKILLS])
 
-// Stan formularza
+// Stan formularza kalkulatora
 const selectedExperience = ref('mid')
 const selectedCategory = ref('python')
 const selectedWorkMode = ref('remote')
@@ -169,33 +131,31 @@ const customSkillInput = ref('')
 const showAllSkills = ref(false)
 const isSkillLimitReached = computed(() => selectedSkills.value.length >= MAX_SKILLS)
 
-// Stan połączenia z backendem ML (FastAPI)
+// Status API
 const apiOnline = ref(false)
 const isLoading = ref(false)
 const apiError = ref('')
-const activeChartTab = ref('skills') // 'skills' | 'importance'
 
-// Wynik predykcji z API (lub fallback lokalny)
+// Wynik predykcji
 const prediction = ref({
   predicted_salary_monthly: 19200,
-  salary_range_low: 15300,
-  salary_range_high: 23100,
+  salary_range_low: 17300,
+  salary_range_high: 21100,
   currency: 'PLN',
   contract_type: 'B2B',
   matched_skills: ['Python', 'Docker', 'AWS', 'SQL'],
   model_used: 'RandomForest',
 })
 
-// Wpływ poszczególnych umiejętności (z /api/batch-predict lub fallback)
 const skillImpacts = ref([
-  { label: 'Python', value: 1400 },
-  { label: 'Docker', value: 800 },
-  { label: 'AWS', value: 1200 },
+  { label: 'Python', value: 1200 },
+  { label: 'Docker', value: 700 },
+  { label: 'AWS', value: 1100 },
   { label: 'SQL', value: 600 },
 ])
-const stackTotalImpact = ref(4000)
+const stackTotalImpact = ref(3600)
 
-// Metryki wytrenowanego modelu z /api/metrics (fallback zgodny z models/metrics.json)
+// Metryki ML (z GET /api/metrics)
 const modelMetrics = ref({
   best_model: 'RandomForest',
   test_metrics: {
@@ -221,9 +181,14 @@ const modelMetrics = ref({
     cat_game: 0.01632,
     cat_testing: 0.01587,
   },
+  models_benchmarked: {
+    Ridge: { r2_score: 0.3433, rmse_pln: 6012.04, mae_pln: 4181.63, median_ae_pln: 3178.38, mape_pct: 19.21 },
+    RandomForest: { r2_score: 0.4299, rmse_pln: 5601.86, mae_pln: 3890.12, median_ae_pln: 2890.96, mape_pct: 18.01 },
+    XGBoost: { r2_score: 0.4196, rmse_pln: 5652.1, mae_pln: 3913.8, median_ae_pln: 2903.22, mape_pct: 18.11 },
+  },
 })
 
-// Statystyki rynku IT z bazy danych SQL (GET /api/market-stats)
+// Statystyki z bazy SQL (z GET /api/market-stats)
 const marketStats = ref({
   db_engine: 'SQLite',
   total_offers: 10233,
@@ -232,21 +197,47 @@ const marketStats = ref({
   hidden_salary_pct: 59.0,
   by_seniority: {
     intern: { count: 6, median: 6950, mean: 6319 },
-    junior: { count: 144, median: 9000, mean: 9633 },
-    mid: { count: 1471, median: 19320, mean: 19236 },
-    senior: { count: 2305, median: 24780, mean: 24916 },
-    manager: { count: 160, median: 26040, mean: 26918 },
+    junior: { count: 144, median: 9000, mean: 9712 },
+    mid: { count: 1471, median: 19500, mean: 19643 },
+    senior: { count: 2305, median: 24780, mean: 25450 },
+    manager: { count: 160, median: 26040, mean: 27084 },
     c_level: { count: 23, median: 35000, mean: 36338 },
   },
   by_contract: {
-    b2b: { count: 3538, median: 23100, mean: 23090 },
-    uop: { count: 571, median: 19000, mean: 20599 },
+    b2b: { count: 3538, median: 23492, mean: 23336 },
+    uop: { count: 571, median: 19000, mean: 20318 },
   },
   by_workplace: {
-    remote: { count: 1917, median: 23520, mean: 23539 },
-    hybrid: { count: 2063, median: 22400, mean: 22360 },
-    office: { count: 129, median: 15600, mean: 17492 },
+    remote: { count: 1917, median: 23520, mean: 23779 },
+    hybrid: { count: 2063, median: 22500, mean: 22444 },
+    office: { count: 129, median: 15900, mean: 17641 },
   },
+  top_skills: [
+    { skill: 'Python', count: 1868 },
+    { skill: 'SQL', count: 1858 },
+    { skill: 'Java', count: 1352 },
+    { skill: 'CI/CD', count: 1060 },
+    { skill: 'Azure', count: 768 },
+    { skill: 'Kubernetes', count: 741 },
+    { skill: 'REST API', count: 645 },
+    { skill: 'AWS', count: 643 },
+    { skill: 'Jira', count: 628 },
+    { skill: 'Agile', count: 606 },
+    { skill: 'Docker', count: 585 },
+    { skill: 'Linux', count: 547 },
+  ],
+  by_category: [
+    { category: 'architecture', count: 223, median: 29400 },
+    { category: 'erp', count: 159, median: 25200 },
+    { category: 'devops', count: 306, median: 24780 },
+    { category: 'security', count: 185, median: 24500 },
+    { category: 'python', count: 213, median: 24360 },
+    { category: 'data', count: 568, median: 24360 },
+    { category: 'mobile', count: 80, median: 23928 },
+    { category: 'javascript', count: 160, median: 23811 },
+    { category: 'c', count: 40, median: 23770 },
+    { category: 'java', count: 490, median: 23700 },
+  ],
 })
 
 const formatCategoryLabel = (key) =>
@@ -271,31 +262,6 @@ const visibleSkills = computed(() => {
   const topSlice = availableSkills.value.slice(0, 18)
   const extraSelected = selectedSkills.value.filter((s) => !topSlice.includes(s))
   return [...topSlice, ...extraSelected]
-})
-
-const quickStats = computed(() => {
-  const cvR2 = modelMetrics.value?.cv_r2_5fold?.mean ?? 0.5584
-  const mae = Math.round(modelMetrics.value?.test_metrics?.mae_pln ?? 3890)
-  const mape = (modelMetrics.value?.test_metrics?.mape_pct ?? 18.0).toFixed(1)
-  const modelName = modelMetrics.value?.best_model || prediction.value.model_used || 'RandomForest'
-
-  return [
-    {
-      label: 'Aktywny model ML',
-      value: modelName,
-      trend: `5-Fold CV R²: ${cvR2.toFixed(3)}`,
-    },
-    {
-      label: 'Średni błąd estymacji (MAE)',
-      value: `${mae.toLocaleString('pl-PL')} PLN`,
-      trend: `MAPE: ${mape}%`,
-    },
-    {
-      label: 'Zbiór treningowy JustJoin.it',
-      value: '10 200+ ofert',
-      trend: apiOnline.value ? 'FastAPI połączone' : 'Tryb offline',
-    },
-  ]
 })
 
 const toggleSkill = (skillName) => {
@@ -325,11 +291,9 @@ const addCustomSkill = () => {
     availableSkills.value.unshift(trimmed)
     selectedSkills.value.push(trimmed)
   }
-
   customSkillInput.value = ''
 }
 
-// Lokalny fallback, jeśli backend FastAPI (port 8000) jest aktualnie wyłączony
 const computeLocalFallback = () => {
   const baseMap = {
     intern: 5500,
@@ -391,8 +355,9 @@ const computeLocalFallback = () => {
     (cityBoost[selectedLocation.value] ?? 200) +
     workMod
 
-  const predicted = Math.round((rawBase + totalSkills) * contractMult / 100) * 100
-  const margin = Math.min(3900, Math.max(800, Math.round((predicted * 0.14) / 100) * 100))
+  const predicted = Math.round(((rawBase + totalSkills) * contractMult) / 100) * 100
+  const pct = selectedContract.value === 'uop' ? 0.14 : 0.1
+  const margin = Math.min(3900, Math.max(800, Math.round((predicted * pct) / 100) * 100))
 
   prediction.value = {
     predicted_salary_monthly: predicted,
@@ -433,12 +398,9 @@ const runPrediction = async () => {
     prediction.value = predRes
     apiOnline.value = true
 
-    // Obliczanie realnego wpływu poszczególnych umiejętności za pomocą /api/batch-predict
     if (selectedSkills.value.length > 0) {
       const offers = [
-        // 0: profil bazowy bez dodatkowych umiejętności
         { ...payload, skills: [] },
-        // 1..N: profil z usuniętą jedną umiejętnością (leave-one-out marginal impact)
         ...selectedSkills.value.map((skill) => ({
           ...payload,
           skills: selectedSkills.value.filter((s) => s !== skill),
@@ -548,830 +510,790 @@ watch(
   { deep: true },
 )
 
-// Wykres 1: Wpływ poszczególnych umiejętności (delta PLN z modelu ML)
+// Wspólna pomocnicza konfiguracja jasnych wykresów
+const makeLightBarOptions = ({ unit = 'PLN', prefixPlus = false, countTooltip = false } = {}) => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: { duration: 250 },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: '#0f172a',
+      titleColor: '#f8fafc',
+      bodyColor: '#e2e8f0',
+      padding: 10,
+      cornerRadius: 6,
+      callbacks: {
+        label: (context) => {
+          const raw = Number(context.raw || 0)
+          const sign = prefixPlus && raw > 0 ? '+' : ''
+          const formatted = unit === '%' ? `${raw.toFixed(2)}%` : `${sign}${raw.toLocaleString('pl-PL')} ${unit}`
+          if (countTooltip && context.dataset?.counts) {
+            const cnt = context.dataset.counts[context.dataIndex] ?? 0
+            return ` ${formatted} (${cnt.toLocaleString('pl-PL')} ofert)`
+          }
+          return ` ${formatted}`
+        },
+      },
+    },
+  },
+  scales: {
+    x: {
+      grid: { display: false },
+      ticks: { color: '#334155', font: { size: 11, weight: '600' } },
+      border: { color: '#cbd5e1' },
+    },
+    y: {
+      beginAtZero: true,
+      grid: { color: '#e2e8f0' },
+      ticks: {
+        color: '#475569',
+        font: { size: 11 },
+        callback: (value) => {
+          const num = Number(value)
+          if (unit === '%') return `${num}%`
+          if (unit === 'ofert') return num.toLocaleString('pl-PL')
+          return `${prefixPlus && num > 0 ? '+' : ''}${num.toLocaleString('pl-PL')} PLN`
+        },
+      },
+      border: { display: false },
+    },
+  },
+})
+
+// Zakładka 1: Wykres wpływu wybranych umiejętności
 const skillsChartData = computed(() => {
   const items = [
-    {
-      label: 'Łączny stack',
-      value: stackTotalImpact.value,
-      isTotal: true,
-    },
-    ...skillImpacts.value.map((s) => ({
-      label: s.label,
-      value: s.value,
-      isTotal: false,
-    })),
+    { label: 'Łączny stack', value: stackTotalImpact.value, isTotal: true },
+    ...skillImpacts.value.map((s) => ({ label: s.label, value: s.value, isTotal: false })),
   ]
-
   return {
     labels: items.map((i) => i.label),
     datasets: [
       {
-        label: 'Wpływ na estymację (PLN)',
+        label: 'Wpływ (PLN)',
         data: items.map((i) => i.value),
-        backgroundColor: items.map((i) => {
-          if (i.isTotal) return 'rgba(139, 92, 246, 0.8)' // violet-500
-          if (i.value < 0) return 'rgba(244, 63, 94, 0.7)' // rose-500
-          return 'rgba(16, 185, 129, 0.78)' // emerald-500
-        }),
-        borderColor: items.map((i) => {
-          if (i.isTotal) return '#a78bfa'
-          if (i.value < 0) return '#fb7185'
-          return '#34d399'
-        }),
-        borderWidth: 2,
-        borderRadius: 8,
-        maxBarThickness: 56,
-      },
-    ],
-  }
-})
-
-// Wykres 2: Ważność cech wytrenowanego modelu (Feature Importance z /api/metrics)
-const importanceChartData = computed(() => {
-  const entries = Object.entries(modelMetrics.value?.top_features || {}).slice(0, 10)
-  return {
-    labels: entries.map(([k]) => formatFeatureName(k)),
-    datasets: [
-      {
-        label: 'Ważność cechy (%)',
-        data: entries.map(([, v]) => Number((v * 100).toFixed(2))),
-        backgroundColor: entries.map((_, idx) =>
-          idx === 0 ? 'rgba(16, 185, 129, 0.82)' : 'rgba(99, 102, 241, 0.75)',
-        ),
-        borderColor: entries.map((_, idx) => (idx === 0 ? '#34d399' : '#818cf8')),
-        borderWidth: 2,
-        borderRadius: 8,
+        backgroundColor: items.map((i) => (i.isTotal ? '#1e40af' : '#2563eb')),
+        borderRadius: 4,
         maxBarThickness: 48,
       },
     ],
   }
 })
+const skillsChartOptions = computed(() => makeLightBarOptions({ unit: 'PLN', prefixPlus: true }))
 
-// Wykres 3: Mediana zarobków wg poziomu doświadczenia z bazy SQL (GET /api/market-stats)
-const marketChartData = computed(() => {
+// Zakładka 2 (Dane i oferty): 4 wykresy z bazy SQL
+const seniorityMarketChartData = computed(() => {
   const bySen = marketStats.value?.by_seniority || {}
   const order = ['intern', 'junior', 'mid', 'senior', 'manager', 'c_level'].filter((k) => bySen[k])
   return {
     labels: order.map((k) => formatSeniorityLabel(k)),
     datasets: [
       {
-        label: 'Mediana zarobków (PLN)',
+        label: 'Mediana (PLN)',
         data: order.map((k) => Number(bySen[k]?.median || 0)),
         counts: order.map((k) => Number(bySen[k]?.count || 0)),
-        backgroundColor: order.map((k) =>
-          k === 'intern' || k === 'c_level'
-            ? 'rgba(245, 158, 11, 0.75)'
-            : 'rgba(56, 189, 248, 0.78)',
-        ),
-        borderColor: order.map((k) =>
-          k === 'intern' || k === 'c_level' ? '#fbbf24' : '#38bdf8',
-        ),
-        borderWidth: 2,
-        borderRadius: 8,
-        maxBarThickness: 52,
+        backgroundColor: order.map((k) => (k === 'intern' || k === 'c_level' ? '#d97706' : '#2563eb')),
+        borderRadius: 4,
+        maxBarThickness: 44,
       },
     ],
   }
 })
+const seniorityMarketChartOptions = computed(() => makeLightBarOptions({ unit: 'PLN', countTooltip: true }))
 
-const activeChartData = computed(() => {
-  if (activeChartTab.value === 'skills') return skillsChartData.value
-  if (activeChartTab.value === 'market') return marketChartData.value
-  return importanceChartData.value
-})
-
-const activeChartOptions = computed(() => {
-  const tab = activeChartTab.value
+const topSkillsChartData = computed(() => {
+  const list = marketStats.value?.top_skills || []
   return {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: { duration: 300 },
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.96)',
-        titleColor: '#f8fafc',
-        bodyColor: '#cbd5e1',
-        borderColor: 'rgba(139, 92, 246, 0.45)',
-        borderWidth: 1,
-        padding: 12,
-        cornerRadius: 10,
-        callbacks: {
-          label: (context) => {
-            const raw = Number(context.raw || 0)
-            if (tab === 'skills') {
-              const sign = raw > 0 ? '+' : ''
-              return ` ${sign}${raw.toLocaleString('pl-PL')} PLN względem braku tej cechy`
-            }
-            if (tab === 'market') {
-              const cnt = context.dataset?.counts?.[context.dataIndex] ?? 0
-              return ` Mediana: ${raw.toLocaleString('pl-PL')} PLN (${cnt} ofert w bazie SQL)`
-            }
-            return ` ${raw.toFixed(2)}% wagi w modelu RandomForest`
-          },
-        },
+    labels: list.map((item) => item.skill),
+    datasets: [
+      {
+        label: 'Liczba ofert',
+        data: list.map((item) => Number(item.count || 0)),
+        backgroundColor: '#0f766e',
+        borderRadius: 4,
+        maxBarThickness: 40,
       },
-    },
-    scales: {
-      x: {
-        grid: { display: false },
-        ticks: {
-          color: '#cbd5e1',
-          font: { size: 11, weight: '600' },
-        },
-        border: { color: 'rgba(51, 65, 85, 0.6)' },
-      },
-      y: {
-        beginAtZero: true,
-        grid: { color: 'rgba(51, 65, 85, 0.35)' },
-        ticks: {
-          color: '#94a3b8',
-          font: { size: 11 },
-          callback: (value) => {
-            const num = Number(value)
-            if (tab === 'skills') {
-              return `${num > 0 ? '+' : ''}${num.toLocaleString('pl-PL')} PLN`
-            }
-            if (tab === 'market') {
-              return `${num.toLocaleString('pl-PL')} PLN`
-            }
-            return `${num}%`
-          },
-        },
-        border: { display: false },
-      },
-    },
+    ],
   }
 })
+const topSkillsChartOptions = computed(() => makeLightBarOptions({ unit: 'ofert' }))
+
+const contractWorkplaceChartData = computed(() => {
+  const byC = marketStats.value?.by_contract || {}
+  const byW = marketStats.value?.by_workplace || {}
+  const entries = [
+    { label: 'Umowa B2B', ...(byC.b2b || { median: 0, count: 0 }) },
+    { label: 'Umowa UoP', ...(byC.uop || { median: 0, count: 0 }) },
+    { label: 'Zdalnie', ...(byW.remote || { median: 0, count: 0 }) },
+    { label: 'Hybrydowo', ...(byW.hybrid || { median: 0, count: 0 }) },
+    { label: 'Biuro', ...(byW.office || { median: 0, count: 0 }) },
+  ]
+  return {
+    labels: entries.map((e) => e.label),
+    datasets: [
+      {
+        label: 'Mediana (PLN)',
+        data: entries.map((e) => Number(e.median || 0)),
+        counts: entries.map((e) => Number(e.count || 0)),
+        backgroundColor: ['#2563eb', '#64748b', '#0f766e', '#0d9488', '#94a3b8'],
+        borderRadius: 4,
+        maxBarThickness: 48,
+      },
+    ],
+  }
+})
+const contractWorkplaceChartOptions = computed(() => makeLightBarOptions({ unit: 'PLN', countTooltip: true }))
+
+const categoryMarketChartData = computed(() => {
+  const list = marketStats.value?.by_category || []
+  return {
+    labels: list.map((item) => formatCategoryLabel(item.category)),
+    datasets: [
+      {
+        label: 'Mediana (PLN)',
+        data: list.map((item) => Number(item.median || 0)),
+        counts: list.map((item) => Number(item.count || 0)),
+        backgroundColor: '#334155',
+        borderRadius: 4,
+        maxBarThickness: 40,
+      },
+    ],
+  }
+})
+const categoryMarketChartOptions = computed(() => makeLightBarOptions({ unit: 'PLN', countTooltip: true }))
+
+// Zakładka 3 (Uczenie maszynowe): porównanie modeli + ważność cech
+const modelBenchmarkRows = computed(() => {
+  const bench = modelMetrics.value?.models_benchmarked || {}
+  return Object.entries(bench).map(([name, m]) => ({
+    name,
+    isBest: name === modelMetrics.value?.best_model,
+    ...m,
+  }))
+})
+
+const modelComparisonChartData = computed(() => {
+  const rows = modelBenchmarkRows.value
+  return {
+    labels: rows.map((r) => r.name),
+    datasets: [
+      {
+        label: 'MAE (PLN)',
+        data: rows.map((r) => Number(r.mae_pln || 0)),
+        backgroundColor: rows.map((r) => (r.isBest ? '#2563eb' : '#94a3b8')),
+        borderRadius: 4,
+        maxBarThickness: 64,
+      },
+    ],
+  }
+})
+const modelComparisonChartOptions = computed(() => makeLightBarOptions({ unit: 'PLN' }))
+
+const importanceChartData = computed(() => {
+  const entries = Object.entries(modelMetrics.value?.top_features || {}).slice(0, 10)
+  return {
+    labels: entries.map(([k]) => formatFeatureName(k)),
+    datasets: [
+      {
+        label: 'Ważność (%)',
+        data: entries.map(([, v]) => Number((v * 100).toFixed(2))),
+        backgroundColor: entries.map((_, idx) => (idx === 0 ? '#2563eb' : '#64748b')),
+        borderRadius: 4,
+        maxBarThickness: 44,
+      },
+    ],
+  }
+})
+const importanceChartOptions = computed(() => makeLightBarOptions({ unit: '%' }))
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
-    <!-- Nowoczesny, ciemny nagłówek -->
-    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-900/85 backdrop-blur-md">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
-        <!-- Logo & Brand -->
-        <div class="flex items-center gap-3.5">
-          <div
-            class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-emerald-400 p-0.5 shadow-lg shadow-indigo-500/20"
-          >
-            <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
-              <svg
-                class="w-5 h-5 text-indigo-400"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                />
-              </svg>
-            </div>
-          </div>
-
-          <div>
-            <div class="flex items-center gap-2.5">
-              <span class="text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-100 to-indigo-300 bg-clip-text text-transparent">
-                IT Salary Predictor
-              </span>
-              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                ML Powered
-              </span>
-            </div>
-            <p class="text-xs text-slate-400 hidden sm:block">
-              Kalkulator wynagrodzeń zintegrowany z modelem RandomForest (JustJoin.it AGH)
-            </p>
-          </div>
+  <div class="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+    <!-- Prosty nagłówek -->
+    <header class="bg-white border-b border-slate-200">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold text-slate-900 tracking-tight">
+            Analiza Wynagrodzeń IT
+          </h1>
+          <p class="text-xs text-slate-500 mt-0.5">
+            JustJoin.it ({{ marketStats.total_offers.toLocaleString('pl-PL') }} ofert) &bull; Projekt Analiza Danych AGH
+          </p>
         </div>
 
-        <!-- Prawa strona nagłówka: status połączenia z API ML -->
         <div class="flex items-center gap-3">
-          <div
-            class="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
+          <span
+            class="inline-flex items-center gap-2 px-3 py-1 rounded-md border text-xs font-medium"
             :class="
               apiOnline
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-amber-50 border-amber-200 text-amber-800'
             "
           >
             <span
               class="w-2 h-2 rounded-full"
-              :class="apiOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"
+              :class="apiOnline ? 'bg-emerald-600' : 'bg-amber-500'"
             ></span>
-            <span>{{ apiOnline ? `API ML Online (${prediction.model_used})` : 'Tryb offline (zapasowy)' }}</span>
-          </div>
+            {{ apiOnline ? `API Online (${modelMetrics.best_model})` : 'Tryb offline (lokalna estymacja)' }}
+          </span>
 
           <a
             href="http://localhost:8000/docs"
             target="_blank"
             rel="noopener noreferrer"
-            class="hidden sm:inline-flex px-3.5 py-2 rounded-lg text-xs font-medium bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-600/30 transition-colors"
+            class="px-3 py-1 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            Swagger API
+            Dokumentacja API
           </a>
         </div>
       </div>
+
+      <!-- Główne zakładki nawigacji -->
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 flex gap-6 border-t border-slate-100">
+        <button
+          type="button"
+          class="py-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer"
+          :class="
+            activePageTab === 'calculator'
+              ? 'border-blue-600 text-blue-700'
+              : 'border-transparent text-slate-600 hover:text-slate-900'
+          "
+          @click="activePageTab = 'calculator'"
+        >
+          Kalkulator wynagrodzeń
+        </button>
+        <button
+          type="button"
+          class="py-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer"
+          :class="
+            activePageTab === 'data'
+              ? 'border-blue-600 text-blue-700'
+              : 'border-transparent text-slate-600 hover:text-slate-900'
+          "
+          @click="activePageTab = 'data'"
+        >
+          Dane i oferty (Baza SQL)
+        </button>
+        <button
+          type="button"
+          class="py-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer"
+          :class="
+            activePageTab === 'ml'
+              ? 'border-blue-600 text-blue-700'
+              : 'border-transparent text-slate-600 hover:text-slate-900'
+          "
+          @click="activePageTab = 'ml'"
+        >
+          Uczenie maszynowe (ML)
+        </button>
+      </div>
     </header>
 
-    <!-- Główna zawartość dashboardu -->
-    <main class="flex-1 relative py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
-      <!-- Dekoracyjna poświata w tle -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <!-- Ostrzeżenie gdy API jest offline -->
       <div
-        class="pointer-events-none absolute inset-x-0 top-0 -z-10 overflow-hidden flex justify-center"
-        aria-hidden="true"
+        v-if="!apiOnline && apiError"
+        class="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-center justify-between gap-4"
       >
-        <div class="w-[42rem] h-[20rem] bg-indigo-600/15 blur-[120px] rounded-full"></div>
+        <span>{{ apiError }}</span>
+        <button
+          type="button"
+          class="shrink-0 px-3 py-1 rounded bg-white border border-amber-300 font-medium hover:bg-amber-100 cursor-pointer"
+          @click="loadInitialData"
+        >
+          Ponów połączenie
+        </button>
       </div>
 
-      <div class="max-w-5xl mx-auto space-y-8">
-        <!-- Pasek metryk modelu ML -->
-        <section aria-label="Metryki modelu ML" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div
-            v-for="stat in quickStats"
-            :key="stat.label"
-            class="rounded-xl bg-slate-900/70 border border-slate-800/80 p-4 flex flex-col justify-between"
-          >
-            <span class="text-xs text-slate-400 font-medium">{{ stat.label }}</span>
-            <div class="mt-2 flex items-baseline justify-between gap-2">
-              <span class="text-xl font-bold text-white tracking-tight">{{ stat.value }}</span>
-              <span class="text-xs font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                {{ stat.trend }}
-              </span>
+      <!-- ================================================================ -->
+      <!-- ZAKŁADKA 1: KALKULATOR WYNAGRODZEŃ                               -->
+      <!-- ================================================================ -->
+      <div v-if="activePageTab === 'calculator'" class="space-y-6">
+        <section class="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Kalkulator Wynagrodzeń IT</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Wybierz parametry profilu stanowiska — wycena obliczana przez model {{ prediction.model_used }}.
+              </p>
+            </div>
+
+            <div class="inline-flex rounded-md bg-slate-100 p-1 border border-slate-200 self-start">
+              <button
+                type="button"
+                class="px-3.5 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer"
+                :class="
+                  selectedContract === 'b2b'
+                    ? 'bg-white text-blue-700 shadow-xs border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+                "
+                @click="selectedContract = 'b2b'"
+              >
+                B2B (netto)
+              </button>
+              <button
+                type="button"
+                class="px-3.5 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer"
+                :class="
+                  selectedContract === 'uop'
+                    ? 'bg-white text-blue-700 shadow-xs border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+                "
+                @click="selectedContract = 'uop'"
+              >
+                UoP (brutto)
+              </button>
+            </div>
+          </div>
+
+          <form class="space-y-5" @submit.prevent>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label for="experience-select" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Poziom doświadczenia
+                </label>
+                <select
+                  id="experience-select"
+                  v-model="selectedExperience"
+                  class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                >
+                  <option v-for="level in seniorities" :key="level" :value="level">
+                    {{ formatSeniorityLabel(level) }}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label for="category-select" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Główna technologia / kategoria
+                </label>
+                <select
+                  id="category-select"
+                  v-model="selectedCategory"
+                  class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                >
+                  <option v-for="cat in categories" :key="cat" :value="cat">
+                    {{ formatCategoryLabel(cat) }}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label for="workmode-select" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Tryb pracy
+                </label>
+                <select
+                  id="workmode-select"
+                  v-model="selectedWorkMode"
+                  class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                >
+                  <option v-for="mode in workplaceTypes" :key="mode" :value="mode">
+                    {{ formatWorkplaceLabel(mode) }}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label for="location-select" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Lokalizacja
+                </label>
+                <select
+                  id="location-select"
+                  v-model="selectedLocation"
+                  class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                >
+                  <option v-for="city in cities" :key="city" :value="city">
+                    {{ city }}
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="job-title-input" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Tytuł stanowiska
+                <span class="font-normal text-slate-500">(opcjonalnie — rozpoznawane są słowa np. Lead, Architect, Cloud, QA, AI)</span>
+              </label>
+              <input
+                id="job-title-input"
+                v-model="jobTitle"
+                type="text"
+                placeholder="np. Senior Python Backend Developer, Lead Cloud Architect..."
+                class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+
+            <!-- Umiejętności -->
+            <div class="rounded-md bg-slate-50 border border-slate-200 p-4 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                    Kluczowe umiejętności
+                  </span>
+                  <span
+                    class="px-2 py-0.5 rounded text-xs font-semibold border"
+                    :class="
+                      isSkillLimitReached
+                        ? 'bg-amber-50 text-amber-800 border-amber-300'
+                        : 'bg-white text-slate-700 border-slate-300'
+                    "
+                  >
+                    {{ selectedSkills.length }} / {{ MAX_SKILLS }}
+                  </span>
+                  <span class="px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200">
+                    +{{ stackTotalImpact.toLocaleString('pl-PL') }} PLN wpływ stacku
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <input
+                    v-model="customSkillInput"
+                    type="text"
+                    :disabled="isSkillLimitReached"
+                    placeholder="Dodaj własną technologię..."
+                    class="w-48 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                    @keydown.enter.prevent="addCustomSkill"
+                  />
+                  <button
+                    type="button"
+                    :disabled="isSkillLimitReached"
+                    class="px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 text-white hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    @click="addCustomSkill"
+                  >
+                    Dodaj
+                  </button>
+                </div>
+              </div>
+
+              <p v-if="isSkillLimitReached" class="text-xs text-amber-800 font-medium">
+                Osiągnięto limit 10 umiejętności (maksimum w danych treningowych JustJoin.it). Odznacz jedną, aby dodać kolejną.
+              </p>
+
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="skill in visibleSkills"
+                  :key="skill"
+                  type="button"
+                  :disabled="isSkillLimitReached && !selectedSkills.includes(skill)"
+                  class="px-2.5 py-1 rounded text-xs font-medium border transition-colors select-none"
+                  :class="
+                    selectedSkills.includes(skill)
+                      ? 'bg-blue-600 text-white border-blue-600 cursor-pointer'
+                      : isSkillLimitReached
+                        ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                        : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400 cursor-pointer'
+                  "
+                  @click="toggleSkill(skill)"
+                >
+                  {{ skill }}
+                </button>
+              </div>
+
+              <div v-if="availableSkills.length > 18">
+                <button
+                  type="button"
+                  class="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
+                  @click="showAllSkills = !showAllSkills"
+                >
+                  {{ showAllSkills ? 'Pokaż mniej umiejętności' : `Pokaż wszystkie (${availableSkills.length}) ze słownika modelu` }}
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <!-- Wynik kalkulatora -->
+          <div class="rounded-lg bg-slate-900 text-white p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div class="text-xs uppercase tracking-wide text-slate-400 font-semibold">
+                Estymowane widełki rynkowe ({{ selectedContract === 'b2b' ? 'B2B netto' : 'UoP brutto' }})
+              </div>
+              <div class="text-2xl sm:text-3xl font-bold mt-1" :class="isLoading ? 'opacity-60' : ''">
+                {{ Math.round(prediction.salary_range_low).toLocaleString('pl-PL') }} – {{ Math.round(prediction.salary_range_high).toLocaleString('pl-PL') }} PLN
+              </div>
+              <div class="text-xs text-slate-300 mt-1.5">
+                {{ formatSeniorityLabel(selectedExperience) }} &bull; {{ formatCategoryLabel(selectedCategory) }} &bull;
+                {{ selectedWorkMode.toUpperCase() }} &bull; {{ selectedLocation }}
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-3 text-xs">
+              <div class="rounded-md bg-slate-800 border border-slate-700 px-3.5 py-2">
+                <div class="text-slate-400">Estymowana średnia</div>
+                <div class="text-base font-bold text-white mt-0.5">
+                  {{ Math.round(prediction.predicted_salary_monthly).toLocaleString('pl-PL') }} PLN
+                </div>
+              </div>
+              <div class="rounded-md bg-slate-800 border border-slate-700 px-3.5 py-2">
+                <div class="text-slate-400">Wpływ skilli</div>
+                <div class="text-base font-bold text-blue-300 mt-0.5">
+                  +{{ stackTotalImpact.toLocaleString('pl-PL') }} PLN
+                </div>
+              </div>
+              <div class="rounded-md bg-slate-800 border border-slate-700 px-3.5 py-2">
+                <div class="text-slate-400">Rozpoznane w modelu</div>
+                <div class="text-base font-bold text-white mt-0.5">
+                  {{ prediction.matched_skills?.length || 0 }} / {{ selectedSkills.length }}
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
-        <!-- Komunikat trybu offline (jeśli FastAPI nie działa) -->
-        <div
-          v-if="apiError"
-          class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-        >
-          <span>{{ apiError }}</span>
-          <button
-            type="button"
-            class="self-start sm:self-center px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-100 font-semibold cursor-pointer"
-            @click="loadInitialData"
-          >
-            Ponów połączenie
-          </button>
-        </div>
+        <!-- Wykres wpływu wybranych umiejętności -->
+        <section class="bg-white border border-slate-200 rounded-lg p-5 sm:p-6">
+          <div class="mb-4">
+            <h3 class="text-base font-bold text-slate-900">
+              Wpływ wybranych umiejętności na wycenę (+PLN)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Wyliczany na żywo przez endpoint /api/batch-predict dla aktywnego profilu kandydata.
+            </p>
+          </div>
+          <div class="h-72 w-full">
+            <Bar :data="skillsChartData" :options="skillsChartOptions" />
+          </div>
+        </section>
+      </div>
 
-        <!-- Centralna karta kalkulatora wynagrodzeń -->
-        <section
-          aria-labelledby="calculator-card-title"
-          class="rounded-2xl bg-slate-900/90 border border-slate-800 shadow-2xl shadow-black/50 overflow-hidden"
-        >
-          <!-- Górny pasek akcentujący karty -->
-          <div class="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400"></div>
-
-          <div class="p-6 sm:p-10">
-            <!-- Nagłówek karty -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
-              <div>
-                <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-400">
-                  Moduł predykcyjny ML
-                </span>
-                <h1 id="calculator-card-title" class="mt-1 text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                  Kalkulator Wynagrodzeń IT
-                </h1>
-                <p class="mt-1 text-sm text-slate-400">
-                  Wypełnij profil stanowiska — aplikacja odpytuje wytrenowany model regresji
-                  <span class="text-slate-200 font-medium">FastAPI /api/predict</span> w czasie rzeczywistym.
-                </p>
-              </div>
-
-              <!-- Przełącznik umowy B2B / UoP -->
-              <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 self-start sm:self-center">
-                <button
-                  type="button"
-                  class="px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-                  :class="
-                    selectedContract === 'b2b'
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/50'
-                      : 'text-slate-400 hover:text-slate-200'
-                  "
-                  @click="selectedContract = 'b2b'"
-                >
-                  B2B (netto)
-                </button>
-                <button
-                  type="button"
-                  class="px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-                  :class="
-                    selectedContract === 'uop'
-                      ? 'bg-violet-600 text-white shadow-md shadow-violet-900/50'
-                      : 'text-slate-400 hover:text-slate-200'
-                  "
-                  @click="selectedContract = 'uop'"
-                >
-                  UoP (brutto)
-                </button>
-              </div>
+      <!-- ================================================================ -->
+      <!-- ZAKŁADKA 2: DANE I OFERTY (BAZA SQL)                             -->
+      <!-- ================================================================ -->
+      <div v-else-if="activePageTab === 'data'" class="space-y-6">
+        <!-- 4 proste karty liczbowe -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="text-xs font-medium text-slate-500">Wszystkie pobrane oferty</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">
+              {{ marketStats.total_offers.toLocaleString('pl-PL') }}
             </div>
+            <div class="text-xs text-slate-500 mt-1">18 kategorii JustJoin.it</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="text-xs font-medium text-slate-500">Oferty z jawną stawką PLN</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">
+              {{ marketStats.offers_with_salary.toLocaleString('pl-PL') }}
+            </div>
+            <div class="text-xs text-slate-500 mt-1">
+              {{ (100 - marketStats.hidden_salary_pct).toFixed(1) }}% jawnych / {{ marketStats.hidden_salary_pct }}% ukrytych
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="text-xs font-medium text-slate-500">Czysty zbiór do analizy i ML</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">
+              {{ marketStats.offers_valid_range.toLocaleString('pl-PL') }}
+            </div>
+            <div class="text-xs text-slate-500 mt-1">
+              Odcięto {{ marketStats.offers_with_salary - marketStats.offers_valid_range }} anomalii (&lt;3,5k / &gt;80k)
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="text-xs font-medium text-slate-500">Relacyjna baza danych</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">{{ marketStats.db_engine }}</div>
+            <div class="text-xs text-slate-500 mt-1">Zapytania SQL na cleaned_offers</div>
+          </div>
+        </section>
 
-            <!-- Interaktywny formularz kalkulatora -->
-            <form class="mt-8 space-y-7" @submit.prevent>
-              <!-- 4 główne dropdowny: Poziom doświadczenia, Kategoria/Technologia, Tryb pracy, Lokalizacja -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                <!-- 1. Dropdown: Poziom doświadczenia -->
-                <div class="space-y-2">
-                  <label
-                    for="experience-select"
-                    class="block text-xs font-semibold uppercase tracking-wider text-slate-300"
-                  >
-                    Poziom doświadczenia
-                  </label>
-                  <div class="relative">
-                    <select
-                      id="experience-select"
-                      v-model="selectedExperience"
-                      class="w-full appearance-none rounded-xl bg-slate-950/90 border border-slate-700/80 px-4 py-3 pr-10 text-sm font-medium text-slate-100 shadow-inner transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 hover:border-slate-600 cursor-pointer"
-                    >
-                      <option
-                        v-for="level in seniorities"
-                        :key="level"
-                        :value="level"
-                        class="bg-slate-900 text-slate-100"
-                      >
-                        {{ formatSeniorityLabel(level) }}
-                      </option>
-                    </select>
-                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400">
-                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
+        <!-- Siatka 2x2 wykresów z danych i ofert -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white border border-slate-200 rounded-lg p-5">
+            <h3 class="text-sm font-bold text-slate-900">
+              Mediana zarobków wg poziomu doświadczenia (PLN/mies.)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5 mb-4">
+              Pomarańczowe słupki oznaczają małą próbę (Intern: 6 ofert, C-Level: 23 oferty).
+            </p>
+            <div class="h-64 w-full">
+              <Bar :data="seniorityMarketChartData" :options="seniorityMarketChartOptions" />
+            </div>
+          </div>
 
-                <!-- 2. Dropdown: Kategoria / Główna technologia -->
-                <div class="space-y-2">
-                  <label
-                    for="category-select"
-                    class="block text-xs font-semibold uppercase tracking-wider text-slate-300"
-                  >
-                    Główna technologia
-                  </label>
-                  <div class="relative">
-                    <select
-                      id="category-select"
-                      v-model="selectedCategory"
-                      class="w-full appearance-none rounded-xl bg-slate-950/90 border border-slate-700/80 px-4 py-3 pr-10 text-sm font-medium text-slate-100 shadow-inner transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 hover:border-slate-600 cursor-pointer"
-                    >
-                      <option
-                        v-for="cat in categories"
-                        :key="cat"
-                        :value="cat"
-                        class="bg-slate-900 text-slate-100"
-                      >
-                        {{ formatCategoryLabel(cat) }}
-                      </option>
-                    </select>
-                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400">
-                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-5">
+            <h3 class="text-sm font-bold text-slate-900">
+              Top 12 najpopularniejszych technologii w ofertach
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5 mb-4">
+              Zliczone z kolumny skills na całym zbiorze {{ marketStats.total_offers.toLocaleString('pl-PL') }} ofert po normalizacji nazw.
+            </p>
+            <div class="h-64 w-full">
+              <Bar :data="topSkillsChartData" :options="topSkillsChartOptions" />
+            </div>
+          </div>
 
-                <!-- 3. Dropdown: Tryb pracy -->
-                <div class="space-y-2">
-                  <label
-                    for="workmode-select"
-                    class="block text-xs font-semibold uppercase tracking-wider text-slate-300"
-                  >
-                    Tryb pracy
-                  </label>
-                  <div class="relative">
-                    <select
-                      id="workmode-select"
-                      v-model="selectedWorkMode"
-                      class="w-full appearance-none rounded-xl bg-slate-950/90 border border-slate-700/80 px-4 py-3 pr-10 text-sm font-medium text-slate-100 shadow-inner transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 hover:border-slate-600 cursor-pointer"
-                    >
-                      <option
-                        v-for="mode in workplaceTypes"
-                        :key="mode"
-                        :value="mode"
-                        class="bg-slate-900 text-slate-100"
-                      >
-                        {{ formatWorkplaceLabel(mode) }}
-                      </option>
-                    </select>
-                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400">
-                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-5">
+            <h3 class="text-sm font-bold text-slate-900">
+              Porównanie formy umowy i trybu pracy (mediana PLN)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5 mb-4">
+              Kontrakty B2B stanowią 86% ofert z jawnymi widełkami; praca zdalna płaci wyraźnie więcej niż biurowa.
+            </p>
+            <div class="h-64 w-full">
+              <Bar :data="contractWorkplaceChartData" :options="contractWorkplaceChartOptions" />
+            </div>
+          </div>
 
-                <!-- 4. Dropdown: Lokalizacja -->
-                <div class="space-y-2">
-                  <label
-                    for="location-select"
-                    class="block text-xs font-semibold uppercase tracking-wider text-slate-300"
-                  >
-                    Lokalizacja
-                  </label>
-                  <div class="relative">
-                    <select
-                      id="location-select"
-                      v-model="selectedLocation"
-                      class="w-full appearance-none rounded-xl bg-slate-950/90 border border-slate-700/80 px-4 py-3 pr-10 text-sm font-medium text-slate-100 shadow-inner transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 hover:border-slate-600 cursor-pointer"
-                    >
-                      <option
-                        v-for="city in cities"
-                        :key="city"
-                        :value="city"
-                        class="bg-slate-900 text-slate-100"
-                      >
-                        {{ city }}
-                      </option>
-                    </select>
-                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400">
-                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-5">
+            <h3 class="text-sm font-bold text-slate-900">
+              Top 10 najlepiej płatnych kategorii IT (mediana PLN)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5 mb-4">
+              Kategorie posiadające co najmniej 30 ofert z jawnymi widełkami w bazie SQL.
+            </p>
+            <div class="h-64 w-full">
+              <Bar :data="categoryMarketChartData" :options="categoryMarketChartOptions" />
+            </div>
+          </div>
+        </section>
 
-              <!-- Opcjonalny tytuł stanowiska (uwzględniany przez cechy NLP modelu ML) -->
-              <div class="space-y-2">
-                <label
-                  for="job-title-input"
-                  class="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+        <!-- Wnioski z analizy danych -->
+        <section class="bg-white border border-slate-200 rounded-lg p-5 sm:p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Wnioski z analizy danych i ofert</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-700 leading-relaxed">
+            <div class="p-3.5 rounded-md bg-slate-50 border border-slate-200">
+              <div class="font-semibold text-slate-900 mb-1">1. Jawność stawek i obsługa braków</div>
+              59% ogłoszeń ma ukryte wynagrodzenie — nie uzupełnialiśmy ich sztucznie średnimi, żeby nie zafałszować modelu. Dodatkowo odcięliśmy 89 błędnych stawek (godzinowe i roczne).
+            </div>
+            <div class="p-3.5 rounded-md bg-slate-50 border border-slate-200">
+              <div class="font-semibold text-slate-900 mb-1">2. Wyraźna gradacja płac ze stażem</div>
+              Mediana rośnie ponad dwukrotnie między Juniorem (9 000 PLN) a Midem (19 500 PLN), a dla Seniorów osiąga 24 780 PLN.
+            </div>
+            <div class="p-3.5 rounded-md bg-slate-50 border border-slate-200">
+              <div class="font-semibold text-slate-900 mb-1">3. Przewaga B2B i pracy zdalnej</div>
+              Oferty B2B (mediana 23 492 PLN) są wyższe od UoP (19 000 PLN), a praca zdalna (23 520 PLN) przewyższa stacjonarną (15 900 PLN).
+            </div>
+            <div class="p-3.5 rounded-md bg-slate-50 border border-slate-200">
+              <div class="font-semibold text-slate-900 mb-1">4. Ograniczenie małych grup</div>
+              Role Intern (6 ofert) i C-Level (23 oferty) mają bardzo mało ogłoszeń z jawną stawką, dlatego prognozy dla nich są obarczone większą niepewnością.
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- ZAKŁADKA 3: UCZENIE MASZYNOWE (ML)                               -->
+      <!-- ================================================================ -->
+      <div v-else class="space-y-6">
+        <!-- 4 karty metryk ML -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="text-xs font-medium text-slate-500">Wybrany algorytm</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">{{ modelMetrics.best_model }}</div>
+            <div class="text-xs text-slate-500 mt-1">180 drzew, cel w skali log1p</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="text-xs font-medium text-slate-500">5-Fold CV R² (skala log)</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">
+              {{ (modelMetrics.cv_r2_5fold?.mean ?? 0.5584).toFixed(3) }}
+            </div>
+            <div class="text-xs text-slate-500 mt-1">
+              Odchylenie ±{{ (modelMetrics.cv_r2_5fold?.std ?? 0.0289).toFixed(3) }}
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="text-xs font-medium text-slate-500">Test R² (skala PLN)</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">
+              {{ (modelMetrics.test_metrics?.r2_score ?? 0.4299).toFixed(3) }}
+            </div>
+            <div class="text-xs text-slate-500 mt-1">Zbiór testowy 20% (822 oferty)</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="text-xs font-medium text-slate-500">Średni błąd MAE / MAPE</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">
+              {{ Math.round(modelMetrics.test_metrics?.mae_pln ?? 3890).toLocaleString('pl-PL') }} PLN
+            </div>
+            <div class="text-xs text-slate-500 mt-1">
+              MAPE: {{ (modelMetrics.test_metrics?.mape_pct ?? 18.01).toFixed(1) }}% &bull; Mediana błędu: {{ Math.round(modelMetrics.test_metrics?.median_ae_pln ?? 2891).toLocaleString('pl-PL') }} PLN
+            </div>
+          </div>
+        </section>
+
+        <!-- 2 wykresy ML obok siebie -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white border border-slate-200 rounded-lg p-5">
+            <h3 class="text-sm font-bold text-slate-900">
+              Porównanie modeli regresji — błąd MAE (PLN, mniej = lepiej)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5 mb-4">
+              Zestawienie Ridge, RandomForest i XGBoost na tym samym zbiorze testowym (20%).
+            </p>
+            <div class="h-72 w-full">
+              <Bar :data="modelComparisonChartData" :options="modelComparisonChartOptions" />
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-lg p-5">
+            <h3 class="text-sm font-bold text-slate-900">
+              Ważność cech w modelu RandomForest (Top 10, %)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5 mb-4">
+              Ponad połowę decyzji modelu wyjaśnia poziom doświadczenia, następnie liczba skilli i słowa kluczowe z tytułu.
+            </p>
+            <div class="h-72 w-full">
+              <Bar :data="importanceChartData" :options="importanceChartOptions" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Tabela porównawcza modeli -->
+        <section class="bg-white border border-slate-200 rounded-lg p-5 sm:p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Szczegółowe metryki przetestowanych modeli</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th class="py-2.5 pr-4">Model</th>
+                  <th class="py-2.5 px-4">R² (test PLN)</th>
+                  <th class="py-2.5 px-4">MAE (PLN)</th>
+                  <th class="py-2.5 px-4">RMSE (PLN)</th>
+                  <th class="py-2.5 px-4">Mediana błędu</th>
+                  <th class="py-2.5 pl-4">MAPE (%)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="row in modelBenchmarkRows"
+                  :key="row.name"
+                  :class="row.isBest ? 'bg-blue-50/60 font-semibold text-slate-900' : 'text-slate-700'"
                 >
-                  Tytuł stanowiska <span class="text-slate-500 normal-case font-normal">(opcjonalnie — model analizuje słowa kluczowe jak Lead, Architect, Cloud, AI, QA)</span>
-                </label>
-                <input
-                  id="job-title-input"
-                  v-model="jobTitle"
-                  type="text"
-                  placeholder="np. Senior Python Backend Developer, Lead Cloud Architect, Fullstack Vue Engineer..."
-                  class="w-full rounded-xl bg-slate-950/90 border border-slate-700/80 px-4 py-3 text-sm font-medium text-white placeholder-slate-500 shadow-inner transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 hover:border-slate-600"
-                />
-              </div>
-
-              <!-- Sekcja: Kluczowe Umiejętności -->
-              <div class="rounded-xl bg-slate-950/80 border border-slate-800/90 p-5 sm:p-6 space-y-5">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <h2 class="text-sm font-bold uppercase tracking-wider text-white">
-                        Kluczowe Umiejętności
-                      </h2>
-                      <span
-                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold border"
-                        :class="
-                          isSkillLimitReached
-                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                            : 'bg-slate-800/90 text-slate-300 border-slate-700'
-                        "
-                      >
-                        {{ selectedSkills.length }} / {{ MAX_SKILLS }}
-                      </span>
-                      <span
-                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold border"
-                        :class="
-                          stackTotalImpact >= 0
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                            : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                        "
-                      >
-                        {{ stackTotalImpact >= 0 ? '+' : '' }}{{ stackTotalImpact.toLocaleString('pl-PL') }} PLN wpływ stacku
-                      </span>
-                    </div>
-                    <p class="mt-1 text-xs text-slate-400">
-                      Lista zasilana słownikiem top {{ availableSkills.length }} technologii z modelu ML. Możesz też wpisać własne.
-                    </p>
-                    <p
-                      v-if="isSkillLimitReached"
-                      class="mt-1.5 text-xs font-medium text-amber-300"
-                    >
-                      Osiągnięto limit 10 umiejętności (maksimum w danych treningowych JustJoin.it). Odznacz jedną, aby dodać kolejną.
-                    </p>
-                  </div>
-
-                  <!-- Pole do wpisania własnej technologii -->
-                  <div class="flex items-center gap-2 w-full sm:w-auto">
-                    <input
-                      v-model="customSkillInput"
-                      type="text"
-                      :disabled="isSkillLimitReached"
-                      placeholder="Dodaj np. FastAPI, Rust..."
-                      class="w-full sm:w-52 rounded-xl bg-slate-900 border border-slate-700/80 px-3.5 py-2 text-xs font-medium text-white placeholder-slate-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
-                      @keydown.enter.prevent="addCustomSkill"
-                    />
-                    <button
-                      type="button"
-                      :disabled="isSkillLimitReached"
-                      class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-violet-600/25 text-violet-200 border border-violet-500/40 hover:bg-violet-600/40 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                      @click="addCustomSkill"
-                    >
-                      + Dodaj
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Kafelki technologii -->
-                <div class="flex flex-wrap gap-2">
-                  <button
-                    v-for="skill in visibleSkills"
-                    :key="skill"
-                    type="button"
-                    :disabled="isSkillLimitReached && !selectedSkills.includes(skill)"
-                    class="inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all select-none"
-                    :class="
-                      selectedSkills.includes(skill)
-                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 shadow-sm shadow-emerald-950/50 cursor-pointer'
-                        : isSkillLimitReached
-                          ? 'bg-slate-900/50 text-slate-600 border-slate-800/60 opacity-40 cursor-not-allowed'
-                          : 'bg-slate-900/90 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200 cursor-pointer'
-                    "
-                    @click="toggleSkill(skill)"
-                  >
+                  <td class="py-2.5 pr-4">
+                    {{ row.name }}
                     <span
-                      class="w-3.5 h-3.5 rounded flex items-center justify-center border transition-colors"
-                      :class="
-                        selectedSkills.includes(skill)
-                          ? 'bg-emerald-500 border-emerald-400 text-slate-950'
-                          : 'border-slate-600 bg-slate-950'
-                      "
+                      v-if="row.isBest"
+                      class="ml-2 px-2 py-0.5 text-[11px] rounded bg-blue-600 text-white font-medium"
                     >
-                      <svg
-                        v-if="selectedSkills.includes(skill)"
-                        class="w-2.5 h-2.5"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="3"
-                      >
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
+                      Wybrany
                     </span>
-                    <span>{{ skill }}</span>
-                  </button>
-                </div>
+                  </td>
+                  <td class="py-2.5 px-4">{{ row.r2_score.toFixed(4) }}</td>
+                  <td class="py-2.5 px-4">{{ Math.round(row.mae_pln).toLocaleString('pl-PL') }} PLN</td>
+                  <td class="py-2.5 px-4">{{ Math.round(row.rmse_pln).toLocaleString('pl-PL') }} PLN</td>
+                  <td class="py-2.5 px-4">{{ Math.round(row.median_ae_pln).toLocaleString('pl-PL') }} PLN</td>
+                  <td class="py-2.5 pl-4">{{ row.mape_pct.toFixed(2) }}%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-                <div v-if="availableSkills.length > 18" class="pt-1">
-                  <button
-                    type="button"
-                    class="text-xs font-medium text-indigo-400 hover:text-indigo-300 cursor-pointer"
-                    @click="showAllSkills = !showAllSkills"
-                  >
-                    {{ showAllSkills ? 'Pokaż mniej umiejętności ▲' : `Pokaż wszystkie (${availableSkills.length}) ze słownika ML ▼` }}
-                  </button>
-                </div>
-              </div>
-
-              <!-- Reaktywne podsumowanie aktywnego profilu -->
-              <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <span class="text-xs uppercase tracking-wider font-semibold text-slate-400 mr-1">
-                    Aktywny profil:
-                  </span>
-                  <span class="inline-flex items-center rounded-lg bg-indigo-500/15 px-3 py-1 text-xs font-semibold text-indigo-300 border border-indigo-500/30">
-                    {{ formatSeniorityLabel(selectedExperience) }}
-                  </span>
-                  <span class="inline-flex items-center rounded-lg bg-violet-500/15 px-3 py-1 text-xs font-semibold text-violet-300 border border-violet-500/30">
-                    {{ formatCategoryLabel(selectedCategory) }}
-                  </span>
-                  <span class="inline-flex items-center rounded-lg bg-slate-800/90 px-3 py-1 text-xs font-medium text-slate-300 border border-slate-700">
-                    {{ selectedWorkMode.toUpperCase() }} &bull; {{ selectedLocation }} &bull; {{ selectedContract.toUpperCase() }}
-                  </span>
-                </div>
-
-                <div class="flex items-center gap-2 text-xs text-slate-400">
-                  <span>Rozpoznane w modelu:</span>
-                  <span class="font-bold text-emerald-400">
-                    {{ prediction.matched_skills?.length || 0 }} / {{ selectedSkills.length }}
-                  </span>
-                </div>
-              </div>
-            </form>
-
-            <!-- Sekcja dolna: Estymowane widełki rynkowe + Wykres ML -->
-            <section
-              aria-labelledby="estimated-range-title"
-              class="mt-8 pt-8 border-t border-slate-800/90 space-y-8"
-            >
-              <!-- Duży, rzucający się w oczy panel z napisem 'Estymowane widełki rynkowe' -->
-              <div class="relative rounded-2xl bg-gradient-to-br from-indigo-950/85 via-slate-900 to-violet-950/75 border border-indigo-500/40 p-6 sm:p-8 shadow-xl overflow-hidden">
-                <div
-                  class="pointer-events-none absolute -right-16 -top-16 w-64 h-64 bg-emerald-500/10 blur-3xl rounded-full"
-                  aria-hidden="true"
-                ></div>
-                <div
-                  class="pointer-events-none absolute -left-16 -bottom-16 w-64 h-64 bg-violet-500/15 blur-3xl rounded-full"
-                  aria-hidden="true"
-                ></div>
-
-                <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                  <div class="space-y-2">
-                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                      <span
-                        class="w-2 h-2 rounded-full bg-emerald-400"
-                        :class="isLoading ? 'animate-ping' : ''"
-                      ></span>
-                      {{ isLoading ? 'Obliczanie przez model ML...' : `Predykcja: ${prediction.model_used}` }}
-                    </span>
-                    <h2 id="estimated-range-title" class="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                      Estymowane widełki rynkowe
-                    </h2>
-                    <p class="text-xs sm:text-sm text-slate-300 max-w-md">
-                      Prognoza miesięczna
-                      <strong class="text-white">{{ selectedContract === 'b2b' ? 'B2B netto' : 'UoP brutto' }}</strong>
-                      wyznaczona przez model regresji na bazie ofert JustJoin.it.
-                    </p>
-                  </div>
-
-                  <div class="flex flex-col lg:items-end justify-center">
-                    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">
-                      Przedział miesięczny ({{ prediction.currency || 'PLN' }})
-                    </span>
-                    <div
-                      class="mt-1 text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-300 via-emerald-400 to-violet-300 bg-clip-text text-transparent transition-opacity"
-                      :class="isLoading ? 'opacity-60' : 'opacity-100'"
-                    >
-                      {{ Math.round(prediction.salary_range_low).toLocaleString('pl-PL') }} PLN - {{ Math.round(prediction.salary_range_high).toLocaleString('pl-PL') }} PLN
-                    </div>
-                    <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                      <span class="px-3 py-1 rounded-lg bg-slate-900/90 border border-emerald-500/30 text-slate-200">
-                        Estymowana średnia:
-                        <strong class="text-emerald-300">
-                          {{ Math.round(prediction.predicted_salary_monthly).toLocaleString('pl-PL') }} PLN
-                        </strong>
-                      </span>
-                      <span class="px-3 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-300">
-                        Wpływ wybranych skilli:
-                        <strong :class="stackTotalImpact >= 0 ? 'text-violet-300' : 'text-rose-300'">
-                          {{ stackTotalImpact >= 0 ? '+' : '' }}{{ stackTotalImpact.toLocaleString('pl-PL') }} PLN
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Sekcja wykresów analitycznych (przełącznik: Wpływ umiejętności / Ważność cech / Rynek IT SQL) -->
-              <div class="space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <h3 class="text-lg font-bold text-white tracking-tight">
-                      {{
-                        activeChartTab === 'skills'
-                          ? 'Wpływ wybranych umiejętności na wycenę ML'
-                          : activeChartTab === 'market'
-                            ? 'Mediana zarobków wg doświadczenia (Baza SQL)'
-                            : 'Najważniejsze cechy w modelu RandomForest (Feature Importance)'
-                      }}
-                    </h3>
-                    <p class="text-xs sm:text-sm text-slate-400">
-                      {{
-                        activeChartTab === 'skills'
-                          ? 'Wykres prezentuje realną zmianę estymacji (PLN) z endpointu /api/batch-predict po dodaniu każdej wybranej umiejętności.'
-                          : activeChartTab === 'market'
-                            ? `Agregacja zapytań SQL na tabeli cleaned_offers (${marketStats.db_engine}, ${marketStats.offers_valid_range.toLocaleString('pl-PL')} ofert po odcięciu anomalii).`
-                            : 'Globalna ważność zmiennych z pliku models/metrics.json pokazująca, co najbardziej kształtuje stawki w branży IT.'
-                      }}
-                    </p>
-                  </div>
-
-                  <div class="inline-flex flex-wrap rounded-xl bg-slate-950 p-1 border border-slate-800 self-start sm:self-center shrink-0">
-                    <button
-                      type="button"
-                      class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-                      :class="
-                        activeChartTab === 'skills'
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                      "
-                      @click="activeChartTab = 'skills'"
-                    >
-                      Wpływ umiejętności
-                    </button>
-                    <button
-                      type="button"
-                      class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-                      :class="
-                        activeChartTab === 'importance'
-                          ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                      "
-                      @click="activeChartTab = 'importance'"
-                    >
-                      Ważność cech ML
-                    </button>
-                    <button
-                      type="button"
-                      class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-                      :class="
-                        activeChartTab === 'market'
-                          ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
-                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                      "
-                      @click="activeChartTab = 'market'"
-                    >
-                      Rynek IT (Baza SQL)
-                    </button>
-                  </div>
-                </div>
-
-                <div class="rounded-xl bg-slate-950/80 border border-slate-800/90 p-4 sm:p-6">
-                  <div class="h-72 sm:h-80 w-full">
-                    <Bar :data="activeChartData" :options="activeChartOptions" />
-                  </div>
-
-                  <div class="mt-5 pt-4 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
-                    <div v-if="activeChartTab === 'skills'" class="flex flex-wrap items-center gap-4">
-                      <span class="inline-flex items-center gap-2">
-                        <span class="w-3 h-3 rounded-sm bg-violet-500 border border-violet-400"></span>
-                        <span class="text-slate-300 font-medium">Łączny wpływ stacku</span>
-                      </span>
-                      <span class="inline-flex items-center gap-2">
-                        <span class="w-3 h-3 rounded-sm bg-emerald-500 border border-emerald-400"></span>
-                        <span class="text-slate-300 font-medium">Dodatni wpływ umiejętności (+PLN)</span>
-                      </span>
-                    </div>
-                    <div v-else-if="activeChartTab === 'market'" class="flex flex-wrap items-center gap-4">
-                      <span class="inline-flex items-center gap-2">
-                        <span class="w-3 h-3 rounded-sm bg-sky-400 border border-sky-300"></span>
-                        <span class="text-slate-300 font-medium">Duża próba ofert (Junior / Mid / Senior / Manager)</span>
-                      </span>
-                      <span class="inline-flex items-center gap-2">
-                        <span class="w-3 h-3 rounded-sm bg-amber-400 border border-amber-300"></span>
-                        <span class="text-slate-300 font-medium">Mała próba w danych (Intern: 6, C-Level: 23)</span>
-                      </span>
-                    </div>
-                    <div v-else class="flex flex-wrap items-center gap-4">
-                      <span class="inline-flex items-center gap-2">
-                        <span class="w-3 h-3 rounded-sm bg-emerald-500 border border-emerald-400"></span>
-                        <span class="text-slate-300 font-medium">Cecha dominująca</span>
-                      </span>
-                      <span class="inline-flex items-center gap-2">
-                        <span class="w-3 h-3 rounded-sm bg-indigo-500 border border-indigo-400"></span>
-                        <span class="text-slate-300 font-medium">Pozostałe TOP 10 cech modelu</span>
-                      </span>
-                    </div>
-                    <span class="text-[11px] text-slate-500">
-                      {{ apiOnline ? `Dane na żywo z FastAPI + Baza SQL: ${marketStats.db_engine}` : 'Tryb offline — uruchom uvicorn src.backend.main:app' }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Sekcja: Wnioski z analizy rynku IT (Etap 6 sylabusa) -->
-              <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-5 sm:p-6 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <h3 class="text-base font-bold text-white tracking-tight">
-                    Wnioski z analizy rynku IT (JustJoin.it)
-                  </h3>
-                  <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                    Baza SQL: {{ marketStats.db_engine }} &bull; {{ marketStats.total_offers.toLocaleString('pl-PL') }} ofert
-                  </span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-300 leading-relaxed">
-                  <div class="rounded-lg bg-slate-900/70 border border-slate-800 p-3.5">
-                    <div class="font-semibold text-emerald-300 mb-1">1. Jawność widełek i czystość danych</div>
-                    Z {{ marketStats.total_offers.toLocaleString('pl-PL') }} pobranych ofert jawne widełki PLN posiada
-                    {{ marketStats.offers_with_salary.toLocaleString('pl-PL') }} ({{ (100 - marketStats.hidden_salary_pct).toFixed(1) }}%).
-                    Pozostałe {{ marketStats.hidden_salary_pct }}% ma ukrytą pensję — nie są sztucznie imputowane, a {{ (marketStats.offers_with_salary - marketStats.offers_valid_range) }} anomalii (&lt;3,5k / &gt;80k PLN) odcięto przed treningiem ML.
-                  </div>
-                  <div class="rounded-lg bg-slate-900/70 border border-slate-800 p-3.5">
-                    <div class="font-semibold text-indigo-300 mb-1">2. Poziom doświadczenia kluczowym predyktorem</div>
-                    Seniority odpowiada za ponad 51% ważności modelu RandomForest. Mediana rośnie wyraźnie:
-                    Junior ({{ (marketStats.by_seniority?.junior?.median || 9000).toLocaleString('pl-PL') }} PLN) &rarr;
-                    Mid ({{ (marketStats.by_seniority?.mid?.median || 19320).toLocaleString('pl-PL') }} PLN) &rarr;
-                    Senior ({{ (marketStats.by_seniority?.senior?.median || 24780).toLocaleString('pl-PL') }} PLN).
-                  </div>
-                  <div class="rounded-lg bg-slate-900/70 border border-slate-800 p-3.5">
-                    <div class="font-semibold text-violet-300 mb-1">3. Przewaga B2B oraz pracy zdalnej</div>
-                    Kontrakty B2B stanowią 86% ofert z podaną stawką (mediana {{ (marketStats.by_contract?.b2b?.median || 23100).toLocaleString('pl-PL') }} PLN vs {{ (marketStats.by_contract?.uop?.median || 19000).toLocaleString('pl-PL') }} PLN na UoP).
-                    Praca zdalna ({{ (marketStats.by_workplace?.remote?.median || 23520).toLocaleString('pl-PL') }} PLN) i hybrydowa są wyraźnie wyżej wyceniane niż biuro ({{ (marketStats.by_workplace?.office?.median || 15600).toLocaleString('pl-PL') }} PLN).
-                  </div>
-                  <div class="rounded-lg bg-slate-900/70 border border-slate-800 p-3.5">
-                    <div class="font-semibold text-amber-300 mb-1">4. Ograniczenia małej próby (Intern / C-Level)</div>
-                    Dla ról Intern (zaledwie {{ marketStats.by_seniority?.intern?.count || 6 }} ofert z jawną stawką) oraz C-Level ({{ marketStats.by_seniority?.c_level?.count || 23 }} oferty)
-                    dane treningowe są nieliczne, dlatego model stosuje węższe, ostrożniejsze widełki dostosowane do typu stanowiska i umowy.
-                  </div>
-                </div>
-              </div>
-            </section>
+        <!-- Metodologia -->
+        <section class="bg-white border border-slate-200 rounded-lg p-5 sm:p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Metodologia i dobór modelu</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-700 leading-relaxed">
+            <div class="p-3.5 rounded-md bg-slate-50 border border-slate-200">
+              <div class="font-semibold text-slate-900 mb-1">Dlaczego Random Forest zamiast sieci neuronowej?</div>
+              Przy ~4 100 rekordach danych tabelarycznych z cechami binarnymi (One-Hot / Multi-Hot) sieci neuronowe łatwo się przeuczają i są „czarną skrzynką”. Random Forest osiąga lepszą generalizację, nie wymaga skalowania i daje czytelną ważność cech.
+            </div>
+            <div class="p-3.5 rounded-md bg-slate-50 border border-slate-200">
+              <div class="font-semibold text-slate-900 mb-1">Skala logarytmiczna i kontrola spójności</div>
+              Trening odbywa się na wartości <code class="px-1 bg-slate-200 rounded">log1p(salary)</code>, co stabilizuje wariancję dla wysokich stawek. W API wymusiliśmy dodatkowo limit 10 skilli oraz zróżnicowaną szerokość widełek wg stanowiska i umowy.
+            </div>
           </div>
         </section>
       </div>
     </main>
 
-    <!-- Stopka -->
-    <footer class="border-t border-slate-900 py-5 px-4 text-center text-xs text-slate-500">
-      IT Salary Predictor (AGH Analiza Danych) &copy; 2026 &bull; Vue 3 + Tailwind CSS + FastAPI ML
+    <footer class="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-500">
+      Analiza Wynagrodzeń IT &bull; AGH 2026 &bull; Dane: JustJoin.it &bull; Baza: {{ marketStats.db_engine }} &bull; Model: {{ modelMetrics.best_model }}
     </footer>
   </div>
 </template>

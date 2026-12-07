@@ -9,6 +9,8 @@ Używany przez:
 - Backend FastAPI (odpytywanie statystyk rynkowych do dashboardu).
 """
 
+import ast
+from collections import Counter
 import json
 import logging
 import os
@@ -176,13 +178,17 @@ def query_market_stats_from_db() -> Dict[str, Any]:
         df_sal = pd.read_sql(
             text(
                 """
-                SELECT seniority, primary_contract_type, workplace_type, target_salary_avg
+                SELECT category, seniority, primary_contract_type, workplace_type, target_salary_avg
                 FROM cleaned_offers
                 WHERE target_salary_avg BETWEEN 3500 AND 80000
                 """
             ),
             conn,
         )
+
+        skills_rows = conn.execute(
+            text("SELECT skills FROM cleaned_offers WHERE skills IS NOT NULL")
+        ).scalars().all()
 
     total_offers = int(counts_row["total_offers"] or 0)
     offers_with_salary = int(counts_row["offers_with_salary"] or 0)
@@ -206,6 +212,40 @@ def query_market_stats_from_db() -> Dict[str, Any]:
                 }
         return out
 
+    skill_counter: Counter = Counter()
+    for val in skills_rows:
+        parsed: List[str] = []
+        if isinstance(val, list):
+            parsed = [str(s).strip() for s in val if str(s).strip()]
+        elif isinstance(val, str):
+            try:
+                res = ast.literal_eval(val)
+                if isinstance(res, list):
+                    parsed = [str(s).strip() for s in res if str(s).strip()]
+            except Exception:
+                parsed = [s.strip() for s in val.split(",") if s.strip()]
+        skill_counter.update(parsed)
+
+    top_skills = [
+        {"skill": name, "count": int(cnt)}
+        for name, cnt in skill_counter.most_common(12)
+    ]
+
+    cat_grouped = (
+        df_sal.dropna(subset=["category"])
+        .groupby("category")["target_salary_avg"]
+        .agg(["count", "median"])
+    )
+    cat_grouped = cat_grouped[cat_grouped["count"] >= 30].sort_values("median", ascending=False).head(10)
+    by_category = [
+        {
+            "category": str(cat),
+            "count": int(row["count"]),
+            "median": round(float(row["median"]), 0),
+        }
+        for cat, row in cat_grouped.iterrows()
+    ]
+
     return {
         "db_engine": db_name,
         "total_offers": total_offers,
@@ -215,6 +255,8 @@ def query_market_stats_from_db() -> Dict[str, Any]:
         "by_seniority": _agg("seniority", ["intern", "junior", "mid", "senior", "manager", "c_level"]),
         "by_contract": _agg("primary_contract_type", ["b2b", "uop"]),
         "by_workplace": _agg("workplace_type", ["remote", "hybrid", "office"]),
+        "top_skills": top_skills,
+        "by_category": by_category,
     }
 
 
